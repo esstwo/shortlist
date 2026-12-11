@@ -4,11 +4,12 @@ import { CheckCircle2, CircleAlert, Loader2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
 
-export const Route = createFileRoute("/")({ component: Home });
+export const Route = createFileRoute("/_app/")({ component: Home });
 
 type Health = { status: string; database: "ok" | "not_configured" | "error" };
 
 function Home() {
+  const { me } = Route.useRouteContext();
   const health = useQuery({
     queryKey: ["health"],
     queryFn: () => api<Health>("/health"),
@@ -16,19 +17,12 @@ function Home() {
   });
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 p-6">
-      <div className="flex items-center gap-3">
-        <img src="/favicon.svg" alt="" className="size-10" />
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Shortlist</h1>
-          <p className="text-sm text-muted-foreground">Everything we might buy for the house.</p>
-        </div>
-      </div>
-
+    <main className="mx-auto max-w-md space-y-6 p-6">
+      <h1 className="text-2xl font-semibold tracking-tight">Hi, {me.person} 👋</h1>
       <Card>
         <CardHeader>
           <CardTitle className="text-base">System check</CardTitle>
-          <CardDescription>Scaffold is up. Login and items come next.</CardDescription>
+          <CardDescription>You're signed in. Adding items comes next.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
           <StatusRow

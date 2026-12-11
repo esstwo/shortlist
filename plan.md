@@ -89,8 +89,8 @@ login_attempts (ip, attempted_at)
 
 ## 6. Build phases
 
-- [~] **0. Scaffold** (code done and verified locally; Neon + Vercel deploy pending) — repo layout (`frontend/`, `api/` FastAPI entrypoint, `vercel.json`), Neon project, single Vercel project, hello-world SPA + `/api/health` deployed end to end; local dev via Vite proxy → uvicorn
-- [ ] **1. Auth** — password + person picker, session cookie, rate limit
+- [x] **0. Scaffold** — repo layout (`frontend/`, `api/` FastAPI entrypoint, `vercel.json`), Neon project, single Vercel project, hello-world SPA + `/api/health` deployed end to end; local dev via Vite proxy → uvicorn
+- [~] **1. Auth** — password + person picker, session cookie, rate limit (built + tested locally; needs APP_PASSWORD_HASH/SESSION_SECRET on Vercel)
 - [ ] **2. Add item + extraction** — URL normalize, dedupe, fetch/parse pipeline, manual edit
 - [ ] **3. AI categorization** — Haiku prompt, taxonomy reuse, rooms seed
 - [ ] **4. Browse UI** — category/room views, grid, filters, item detail

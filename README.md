@@ -17,7 +17,9 @@ See [plan.md](plan.md) for the full design.
 # one-time setup
 python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 npm ci --prefix frontend
-cp .env.example .env          # then fill in DATABASE_URL
+cp .env.example .env          # then fill in DATABASE_URL, APP_PASSWORD_HASH, SESSION_SECRET
+.venv/bin/python -m scripts.hash_password   # prints the hash for APP_PASSWORD_HASH
+.venv/bin/python -m scripts.migrate         # apply SQL migrations in migrations/
 
 # run (two terminals)
 .venv/bin/uvicorn server.main:app --reload --port 8000

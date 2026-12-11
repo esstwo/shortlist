@@ -4,11 +4,12 @@ from typing import Literal
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from server import db
+from server import auth, db
 
 log = logging.getLogger("shortlist")
 
 app = FastAPI(title="Shortlist API", docs_url="/api/docs", openapi_url="/api/openapi.json")
+app.include_router(auth.router)
 
 
 class Health(BaseModel):

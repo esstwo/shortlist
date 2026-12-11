@@ -9,6 +9,17 @@ class Settings(BaseSettings):
     # Neon pooled connection string (…-pooler…/neondb?sslmode=require). Empty until set up.
     database_url: str = ""
 
+    # Auth. APP_PASSWORD_HASH comes from `python -m scripts.hash_password`.
+    app_password_hash: str = ""
+    session_secret: str = ""
+    people: str = "Sumedh,Yogeeta"
+    # Set false only for local dev over plain http.
+    cookie_secure: bool = True
+
+    @property
+    def people_list(self) -> list[str]:
+        return [p.strip() for p in self.people.split(",") if p.strip()]
+
 
 @lru_cache
 def get_settings() -> Settings:

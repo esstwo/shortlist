@@ -4,10 +4,13 @@
   "installCommand": "npm ci --prefix frontend",
   "buildCommand": "npm run build --prefix frontend",
   "outputDirectory": "frontend/dist",
+  "regions": [
+    "cle1"
+  ],
   "functions": {
     "api/index.py": {
       "maxDuration": 60,
-      "excludeFiles": "{frontend/**,tests/**,.venv/**,plan.md,README.md,ruff.toml,pytest.ini}"
+      "excludeFiles": "{frontend/**,tests/**,scripts/**,migrations/**,.venv/**,plan.md,README.md,ruff.toml,pytest.ini}"
     }
   },
   "rewrites": [

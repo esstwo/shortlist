@@ -1,0 +1,81 @@
+import bcrypt
+
+from server.config import get_settings
+from tests.conftest import PASSWORD
+
+
+def test_me_requires_cookie(client):
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_full_login_flow(client):
+    res = client.post("/api/auth/login", json={"password": PASSWORD})
+    assert res.status_code == 200
+    assert res.json() == {"person": None, "people": ["Sumedh", "Yogeeta"]}
+    cookie = res.headers["set-cookie"].lower()
+    assert "httponly" in cookie and "samesite=lax" in cookie
+
+    assert client.get("/api/auth/me").json()["person"] is None
+
+    res = client.post("/api/auth/person", json={"person": "Yogeeta"})
+    assert res.status_code == 200
+    assert client.get("/api/auth/me").json()["person"] == "Yogeeta"
+
+    assert client.post("/api/auth/logout").status_code == 204
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_wrong_password(client, failures):
+    res = client.post("/api/auth/login", json={"password": "nope"})
+    assert res.status_code == 401
+    assert "shortlist_session" not in res.headers.get("set-cookie", "")
+    assert sum(failures.values()) == 1
+
+
+def test_rate_limit_after_five_failures(client):
+    for _ in range(5):
+        assert client.post("/api/auth/login", json={"password": "nope"}).status_code == 401
+    # Even the right password is refused while locked out.
+    res = client.post("/api/auth/login", json={"password": PASSWORD})
+    assert res.status_code == 429
+
+
+def test_success_clears_failures(client, failures):
+    client.post("/api/auth/login", json={"password": "nope"})
+    client.post("/api/auth/login", json={"password": PASSWORD})
+    assert failures == {}
+
+
+def test_person_requires_password_first(client):
+    assert client.post("/api/auth/person", json={"person": "Sumedh"}).status_code == 401
+
+
+def test_unknown_person_rejected(client):
+    client.post("/api/auth/login", json={"password": PASSWORD})
+    assert client.post("/api/auth/person", json={"person": "Mallory"}).status_code == 400
+
+
+def test_tampered_cookie_rejected(client):
+    client.post("/api/auth/login", json={"password": PASSWORD})
+    client.post("/api/auth/person", json={"person": "Sumedh"})
+    token = client.cookies.get("shortlist_session")
+    client.cookies.set("shortlist_session", token[:-2] + ("aa" if token[-2:] != "aa" else "bb"))
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_password_change_invalidates_sessions(client, monkeypatch):
+    client.post("/api/auth/login", json={"password": PASSWORD})
+    client.post("/api/auth/person", json={"person": "Sumedh"})
+    monkeypatch.setenv("APP_PASSWORD_HASH", bcrypt.hashpw(b"new password!", bcrypt.gensalt(4)).decode())
+    get_settings.cache_clear()
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_login_not_configured(client, monkeypatch):
+    monkeypatch.setenv("APP_PASSWORD_HASH", "")
+    get_settings.cache_clear()
+    assert client.post("/api/auth/login", json={"password": PASSWORD}).status_code == 503
+
+
+def test_health_stays_public(client):
+    assert client.get("/api/health").status_code == 200
