@@ -1,0 +1,30 @@
+import logging
+from typing import Literal
+
+from fastapi import FastAPI
+from pydantic import BaseModel
+
+from server import db
+
+log = logging.getLogger("shortlist")
+
+app = FastAPI(title="Shortlist API", docs_url="/api/docs", openapi_url="/api/openapi.json")
+
+
+class Health(BaseModel):
+    status: Literal["ok"]
+    database: Literal["ok", "not_configured", "error"]
+
+
+@app.get("/api/health", response_model=Health)
+def health() -> Health:
+    try:
+        with db.connect() as conn:
+            conn.execute("select 1")
+        database = "ok"
+    except db.DatabaseNotConfigured:
+        database = "not_configured"
+    except Exception:
+        log.exception("database health check failed")
+        database = "error"
+    return Health(status="ok", database=database)

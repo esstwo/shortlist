@@ -1,0 +1,4 @@
+# Runtime deps, installed by Vercel for the api/index.py function.
+fastapi>=0.120
+pydantic-settings>=2.6
+psycopg[binary]>=3.2

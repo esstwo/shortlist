@@ -1,2 +1,32 @@
-# shortlist
-An App to shortlist furniture and other items for the new house
+# Shortlist
+
+A private app for two people to collect product links from any store, see them
+auto-sorted by category and room with photo and price, and decide what to buy.
+See [plan.md](plan.md) for the full design.
+
+## Stack
+
+- **Frontend:** React 19 + Vite + TypeScript, TanStack Router/Query, shadcn/ui + Tailwind v4 (`frontend/`)
+- **Backend:** FastAPI (`server/`), exposed to Vercel as a Python function at `api/index.py`
+- **Database:** Neon Postgres
+- **Hosting:** one Vercel project. The SPA is served statically and `/api/*` is rewritten to the function (`vercel.json`)
+
+## Local development
+
+```bash
+# one-time setup
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+npm ci --prefix frontend
+cp .env.example .env          # then fill in DATABASE_URL
+
+# run (two terminals)
+.venv/bin/uvicorn server.main:app --reload --port 8000
+npm run dev --prefix frontend # http://localhost:5173 (proxies /api → :8000)
+```
+
+## Checks
+
+```bash
+.venv/bin/pytest && .venv/bin/ruff check . && .venv/bin/ruff format --check .
+npm run build --prefix frontend && npm run lint --prefix frontend
+```
