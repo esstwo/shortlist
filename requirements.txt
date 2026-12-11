@@ -1,4 +1,5 @@
 # Runtime deps, installed by Vercel for the api/index.py function.
+# Do NOT add a pyproject.toml at the repo root: Vercel would read deps from it instead of this file.
 fastapi>=0.120
 pydantic-settings>=2.6
 psycopg[binary]>=3.2
