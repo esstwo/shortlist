@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     app_password_hash: str = ""
     session_secret: str = ""
     people: str = "Sumedh,Yogeeta"
+    # Claude, for sorting items into category / subcategory / room.
+    anthropic_api_key: str = ""
+    categorize_model: str = "claude-haiku-5-5"
+
     # Optional: ScraperAPI key, used only when a store blocks our direct fetch.
     scraper_api_key: str = ""
 

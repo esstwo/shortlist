@@ -12,9 +12,11 @@ from pydantic import BaseModel, Field, HttpUrl
 
 from server import db, extract
 from server.auth import require_person
+from server.categorize import categorize_item
 from server.extract.fetch import is_private_host
 from server.extract.parse import parse_product
 from server.extract.urls import InvalidUrl
+from server.taxonomy import assign, prune_categories
 
 router = APIRouter(prefix="/api/items", tags=["items"])
 log = logging.getLogger("shortlist.items")
@@ -22,7 +24,8 @@ Person = Annotated[str, Depends(require_person)]
 
 ITEM_COLUMNS = """
     id, url, canonical_url, store, title, image_url, price::float8 as price, currency,
-    description, category_id, room_id, status, fetch_status, added_by, created_at, updated_at
+    description, category_id, room_id, categorized_by, status, fetch_status, added_by,
+    created_at, updated_at
 """
 
 
@@ -38,6 +41,7 @@ class Item(BaseModel):
     description: str | None
     category_id: int | None
     room_id: int | None
+    categorized_by: Literal["ai", "manual"] | None
     status: Literal["considering", "shortlisted", "purchased", "rejected"]
     fetch_status: Literal["pending", "ok", "partial", "blocked"]
     added_by: str
@@ -55,6 +59,10 @@ class UpdateItemIn(BaseModel):
     price: Decimal | None = Field(default=None, ge=0, lt=10_000_000)
     store: str | None = Field(default=None, max_length=60)
     status: Literal["considering", "shortlisted", "purchased", "rejected"] | None = None
+    # Manual filing. Sent together; any of them marks the item categorized_by='manual'.
+    category: str | None = Field(default=None, max_length=40)
+    subcategory: str | None = Field(default=None, max_length=40)
+    room_id: int | None = None
 
 
 def _get(conn, item_id: int) -> Item:
@@ -62,6 +70,19 @@ def _get(conn, item_id: int) -> Item:
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found")
     return Item(**row)
+
+
+def _categorized(item_id: int) -> Item:
+    """Let Claude file the item if nobody has yet, then return its fresh state."""
+    with db.connect() as conn:
+        needs = conn.execute(
+            "select categorized_by is null and title is not null as needs from items where id = %s",
+            (item_id,),
+        ).fetchone()
+    if needs and needs["needs"]:
+        categorize_item(item_id)
+    with db.connect() as conn:
+        return _get(conn, item_id)
 
 
 def _duplicate(conn, canonical: str) -> None:
@@ -116,15 +137,32 @@ def add_item(body: AddItemIn, person: Person) -> Item:
                 person,
             ),
         ).fetchone()
-    return Item(**row)
+    return _categorized(row["id"])
 
 
 @router.patch("/{item_id}", response_model=Item)
 def update_item(item_id: int, body: UpdateItemIn, _person: Person) -> Item:
     changes = body.model_dump(exclude_unset=True)
+    filing = {k: changes.pop(k) for k in ("category", "subcategory", "room_id") if k in changes}
     if "image_url" in changes and changes["image_url"] is not None:
         changes["image_url"] = str(changes["image_url"])
     with db.connect() as conn:
+        _get(conn, item_id)  # 404 early
+        if filing:
+            room_id = filing.get("room_id")
+            if (
+                room_id is not None
+                and not conn.execute("select 1 from rooms where id = %s", (room_id,)).fetchone()
+            ):
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown room")
+            assign(
+                conn,
+                item_id,
+                filing.get("category"),
+                filing.get("subcategory"),
+                room_id,
+                by="manual",
+            )
         if changes:
             assignments = ", ".join(f"{col} = %s" for col in changes)
             conn.execute(
@@ -137,7 +175,7 @@ def update_item(item_id: int, body: UpdateItemIn, _person: Person) -> Item:
                 "and image_url is not null and price is not null",
                 (item_id,),
             )
-        return _get(conn, item_id)
+    return _categorized(item_id)
 
 
 @router.post("/{item_id}/refetch", response_model=Item)
@@ -169,13 +207,30 @@ def refetch_item(item_id: int, _person: Person) -> Item:
             "and image_url is not null and price is not null",
             (item_id,),
         )
-        return _get(conn, item_id)
+    return _categorized(item_id)
+
+
+@router.post("/categorize-pending")
+def categorize_pending(_person: Person) -> dict:
+    """Retry Claude for items that have a title but no category yet (e.g. after an API
+    hiccup, or items added before sorting existed). Small batch to stay within one request."""
+    with db.connect() as conn:
+        ids = [
+            r["id"]
+            for r in conn.execute(
+                "select id from items where categorized_by is null and title is not null "
+                "order by created_at desc limit 8"
+            )
+        ]
+    done = sum(categorize_item(i) for i in ids)
+    return {"categorized": done, "attempted": len(ids)}
 
 
 @router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_item(item_id: int, _person: Person) -> Response:
     with db.connect() as conn:
         deleted = conn.execute("delete from items where id = %s", (item_id,)).rowcount
+        prune_categories(conn)
     if not deleted:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -291,25 +346,27 @@ def save_capture(body: SaveCaptureIn, person: Person, response: Response) -> Sav
                 "and image_url is not null and price is not null",
                 (existing["id"],),
             )
-            return SaveCaptureOut(item=_get(conn, existing["id"]), created=False)
+            item_id, created = existing["id"], False
+        else:
+            row = conn.execute(
+                """insert into items (url, canonical_url, store, title, image_url, price,
+                                      currency, description, fetch_status, added_by)
+                   values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) returning id""",
+                (
+                    url,
+                    canonical,
+                    body.store or extract.store_name(url),
+                    body.title,
+                    image,
+                    body.price,
+                    (body.currency or "USD").upper(),
+                    body.description,
+                    fetch_status,
+                    person,
+                ),
+            ).fetchone()
+            item_id, created = row["id"], True
 
-        row = conn.execute(
-            f"""insert into items (url, canonical_url, store, title, image_url, price, currency,
-                                   description, fetch_status, added_by)
-                values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                returning {ITEM_COLUMNS}""",
-            (
-                url,
-                canonical,
-                body.store or extract.store_name(url),
-                body.title,
-                image,
-                body.price,
-                (body.currency or "USD").upper(),
-                body.description,
-                fetch_status,
-                person,
-            ),
-        ).fetchone()
-    response.status_code = status.HTTP_201_CREATED
-    return SaveCaptureOut(item=Item(**row), created=True)
+    if created:
+        response.status_code = status.HTTP_201_CREATED
+    return SaveCaptureOut(item=_categorized(item_id), created=created)

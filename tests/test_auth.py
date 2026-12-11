@@ -59,7 +59,12 @@ def test_tampered_cookie_rejected(client):
     client.post("/api/auth/login", json={"password": PASSWORD})
     client.post("/api/auth/person", json={"person": "Sumedh"})
     token = client.cookies.get("shortlist_session")
-    client.cookies.set("shortlist_session", token[:-2] + ("aa" if token[-2:] != "aa" else "bb"))
+    payload, ts, sig = token.rsplit(".", 2)
+    mid = len(sig) // 2  # middle char: the last base64 char may only carry padding bits
+    sig = sig[:mid] + ("A" if sig[mid] != "A" else "B") + sig[mid + 1 :]
+    # Replace (not add alongside) the real cookie, or both get sent.
+    client.cookies.clear()
+    client.cookies.set("shortlist_session", f"{payload}.{ts}.{sig}")
     assert client.get("/api/auth/me").status_code == 401
 
 

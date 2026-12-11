@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Link2, Plus } from "lucide-react";
@@ -9,16 +9,35 @@ import { ItemCard, ItemCardSkeleton } from "@/components/items/item-card";
 import { ItemDialog } from "@/components/items/item-dialog";
 import { ApiError } from "@/lib/api";
 import { ADD_ITEM_KEY, addItem, itemsQuery, needsDetails, type Item } from "@/lib/items";
+import { categorizePending, categoryPath, roomName, taxonomyQuery } from "@/lib/taxonomy";
+import { Chips, Sidebar, ViewToggle } from "@/components/browse/browse-nav";
+import { NONE, navEntries, type BrowseSearch } from "@/lib/browse";
+
+const num = (v: unknown) =>
+  v === undefined || v === "" || Number.isNaN(Number(v)) ? undefined : Number(v);
 
 export const Route = createFileRoute("/_app/")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(itemsQuery),
+  validateSearch: (s: Record<string, unknown>): BrowseSearch => ({
+    by: s.by === "room" ? "room" : s.by === "category" ? "category" : undefined,
+    cat: num(s.cat),
+    sub: num(s.sub),
+    room: num(s.room),
+  }),
+  loader: ({ context }) =>
+    Promise.all([
+      context.queryClient.ensureQueryData(itemsQuery),
+      context.queryClient.ensureQueryData(taxonomyQuery),
+    ]),
   component: Home,
 });
 
 function Home() {
   const { me } = Route.useRouteContext();
+  const search = Route.useSearch();
+  const by = search.by ?? "category";
   const queryClient = useQueryClient();
   const items = useQuery(itemsQuery);
+  const { data: tax } = useQuery(taxonomyQuery);
   const [addOpen, setAddOpen] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
   const openItem = items.data?.find((i) => i.id === openId) ?? null;
@@ -28,6 +47,7 @@ function Home() {
     mutationFn: addItem,
     onSuccess: (item) => {
       queryClient.setQueryData<Item[]>(itemsQuery.queryKey, (old) => [item, ...(old ?? [])]);
+      queryClient.invalidateQueries({ queryKey: taxonomyQuery.queryKey });
       if (needsDetails(item)) {
         toast.message(`Added, but ${item.store ?? "the store"} didn't share everything`, {
           action: { label: "Fill in", onClick: () => setOpenId(item.id) },
@@ -68,20 +88,57 @@ function Home() {
     return () => window.removeEventListener("paste", onPaste);
   }, [add, addOpen, openId]);
 
-  const list = items.data ?? [];
-  const isEmpty = list.length === 0 && pendingUrls.length === 0;
+  // Sort anything that slipped through unsorted (Claude hiccup, or added before sorting existed).
+  const triedPending = useRef(false);
+  useEffect(() => {
+    if (triedPending.current || !items.data?.some((i) => i.title && !i.categorized_by)) return;
+    triedPending.current = true;
+    categorizePending()
+      .then(({ categorized }) => {
+        if (categorized > 0) {
+          queryClient.invalidateQueries({ queryKey: itemsQuery.queryKey });
+          queryClient.invalidateQueries({ queryKey: taxonomyQuery.queryKey });
+        }
+      })
+      .catch(() => undefined);
+  }, [items.data, queryClient]);
+
+  const all = items.data ?? [];
+  const totals = {
+    all: all.length,
+    uncategorized: all.filter((i) => i.category_id == null).length,
+    noRoom: all.filter((i) => i.room_id == null).length,
+  };
+  const nav = navEntries(tax, search, totals);
+
+  const list = all.filter((i) => {
+    if (by === "room") {
+      if (search.room === undefined) return true;
+      return search.room === NONE ? i.room_id == null : i.room_id === search.room;
+    }
+    if (search.cat === undefined) return true;
+    if (search.cat === NONE) return i.category_id == null;
+    const path = categoryPath(tax, i.category_id);
+    if (path?.top.id !== search.cat) return false;
+    return search.sub === undefined || path.sub?.id === search.sub;
+  });
+  const heading =
+    [...nav.top, ...nav.sub]
+      .filter((e) => e.active)
+      .map((e) => e.label)
+      .at(-1) ?? "All items";
+  const labelFor = (i: Item) => {
+    const path = categoryPath(tax, i.category_id);
+    return [path?.sub?.name ?? path?.top.name, roomName(tax, i.room_id)]
+      .filter(Boolean)
+      .join(" · ");
+  };
+  const isEmpty = all.length === 0 && pendingUrls.length === 0;
 
   return (
-    <main className="mx-auto max-w-6xl px-4 pt-6 pb-28 sm:pb-12">
-      <div className="mb-5 flex items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Everything</h1>
-          {!isEmpty && (
-            <p className="text-sm text-muted-foreground">
-              {list.length} {list.length === 1 ? "item" : "items"}
-            </p>
-          )}
-        </div>
+    <main className="mx-auto max-w-7xl px-4 pt-5 pb-28 sm:pb-12">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <ViewToggle by={by} />
         <Button onClick={() => setAddOpen(true)} className="hidden sm:inline-flex">
           <Plus className="size-4" /> Add link
         </Button>
@@ -92,18 +149,41 @@ function Home() {
       ) : isEmpty ? (
         <EmptyState onAdd={() => setAddOpen(true)} />
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
-          {pendingUrls.map((url, i) => (
-            <ItemCardSkeleton key={`pending-${i}-${url}`} url={url} />
-          ))}
-          {list.map((item) => (
-            <ItemCard
-              key={item.id}
-              item={item}
-              people={me.people}
-              onOpen={(i) => setOpenId(i.id)}
-            />
-          ))}
+        <div className="lg:grid lg:grid-cols-[220px_1fr] lg:gap-8">
+          <aside className="hidden lg:block">
+            <Sidebar top={nav.top} sub={nav.sub} />
+          </aside>
+          <div className="min-w-0 space-y-4">
+            <div className="lg:hidden">
+              <Chips top={nav.top} sub={nav.sub} />
+            </div>
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight">{heading}</h1>
+              <p className="text-sm text-muted-foreground">
+                {list.length} {list.length === 1 ? "item" : "items"}
+              </p>
+            </div>
+            {list.length === 0 && pendingUrls.length === 0 ? (
+              <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+                Nothing here.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
+                {pendingUrls.map((url, i) => (
+                  <ItemCardSkeleton key={`pending-${i}-${url}`} url={url} />
+                ))}
+                {list.map((item) => (
+                  <ItemCard
+                    key={item.id}
+                    item={item}
+                    people={me.people}
+                    label={labelFor(item)}
+                    onOpen={(i) => setOpenId(i.id)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

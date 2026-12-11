@@ -16,6 +16,7 @@ export type Item = {
   description: string | null;
   category_id: number | null;
   room_id: number | null;
+  categorized_by: "ai" | "manual" | null;
   status: ItemStatus;
   fetch_status: FetchStatus;
   added_by: string;
@@ -29,6 +30,9 @@ export type ItemUpdate = Partial<{
   price: number | null;
   store: string | null;
   status: ItemStatus;
+  category: string | null;
+  subcategory: string | null;
+  room_id: number | null;
 }>;
 
 export const itemsQuery = queryOptions({

@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ExternalLink, Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { ExternalLink, Loader2, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,15 +24,30 @@ import {
   updateItem,
   type Item,
 } from "@/lib/items";
+import { categoryPath, taxonomyQuery, type Taxonomy } from "@/lib/taxonomy";
 
-type Draft = { title: string; price: string; image_url: string; store: string };
+type Draft = {
+  title: string;
+  price: string;
+  image_url: string;
+  store: string;
+  category: string;
+  subcategory: string;
+  room_id: string;
+};
 
-const toDraft = (item: Item): Draft => ({
-  title: item.title ?? "",
-  price: item.price != null ? String(item.price) : "",
-  image_url: item.image_url ?? "",
-  store: item.store ?? "",
-});
+const toDraft = (item: Item, tax: Taxonomy | undefined): Draft => {
+  const path = categoryPath(tax, item.category_id);
+  return {
+    title: item.title ?? "",
+    price: item.price != null ? String(item.price) : "",
+    image_url: item.image_url ?? "",
+    store: item.store ?? "",
+    category: path?.top.name ?? "",
+    subcategory: path?.sub?.name ?? "",
+    room_id: item.room_id != null ? String(item.room_id) : "",
+  };
+};
 
 export function ItemDialog({ item, onClose }: { item: Item | null; onClose: () => void }) {
   return (
@@ -47,7 +62,12 @@ export function ItemDialog({ item, onClose }: { item: Item | null; onClose: () =
 
 function ItemEditor({ item, onClose }: { item: Item; onClose: () => void }) {
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<Draft>(() => toDraft(item));
+  const { data: tax } = useQuery(taxonomyQuery);
+  const [initial] = useState<Draft>(() => toDraft(item, tax));
+  const [draft, setDraft] = useState<Draft>(initial);
+  const subOptions =
+    tax?.categories.find((c) => c.name.toLowerCase() === draft.category.trim().toLowerCase())
+      ?.subcategories ?? [];
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const replaceInCache = (updated: Item) =>
@@ -61,15 +81,25 @@ function ItemEditor({ item, onClose }: { item: Item; onClose: () => void }) {
       if (price !== null && (Number.isNaN(price) || price < 0)) {
         throw new ApiError(422, "Price should be a number, like 349.99");
       }
+      const filingChanged =
+        draft.category.trim() !== initial.category ||
+        draft.subcategory.trim() !== initial.subcategory ||
+        draft.room_id !== initial.room_id;
       return updateItem(item.id, {
         title: draft.title.trim() || null,
         price,
         image_url: draft.image_url.trim() || null,
         store: draft.store.trim() || null,
+        ...(filingChanged && {
+          category: draft.category.trim() || null,
+          subcategory: draft.subcategory.trim() || null,
+          room_id: draft.room_id ? Number(draft.room_id) : null,
+        }),
       });
     },
     onSuccess: (updated) => {
       replaceInCache(updated);
+      queryClient.invalidateQueries({ queryKey: taxonomyQuery.queryKey });
       toast.success("Saved");
       onClose();
     },
@@ -92,13 +122,14 @@ function ItemEditor({ item, onClose }: { item: Item; onClose: () => void }) {
       queryClient.setQueryData<Item[]>(itemsQuery.queryKey, (old) =>
         old?.filter((i) => i.id !== item.id),
       );
+      queryClient.invalidateQueries({ queryKey: taxonomyQuery.queryKey });
       toast.success("Removed");
       onClose();
     },
     onError: () => toast.error("Couldn't remove it"),
   });
 
-  const set = (key: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement>) =>
+  const set = (key: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setDraft((d) => ({ ...d, [key]: e.target.value }));
 
   return (
@@ -182,6 +213,64 @@ function ItemEditor({ item, onClose }: { item: Item; onClose: () => void }) {
               <Input id="store" value={draft.store} onChange={set("store")} />
             </div>
           </div>
+          <fieldset className="space-y-2 rounded-lg border p-3">
+            <legend className="flex items-center gap-1.5 px-1 text-sm font-medium">
+              Filed under
+              {item.categorized_by === "ai" && (
+                <span className="inline-flex items-center gap-1 text-xs font-normal text-muted-foreground">
+                  <Sparkles className="size-3" /> sorted by Claude
+                </span>
+              )}
+            </legend>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="category">Category</Label>
+                <Input
+                  id="category"
+                  list="category-options"
+                  placeholder="Furniture"
+                  value={draft.category}
+                  onChange={set("category")}
+                />
+                <datalist id="category-options">
+                  {tax?.categories.map((c) => (
+                    <option key={c.id} value={c.name} />
+                  ))}
+                </datalist>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="subcategory">Type</Label>
+                <Input
+                  id="subcategory"
+                  list="subcategory-options"
+                  placeholder="Couch"
+                  value={draft.subcategory}
+                  onChange={set("subcategory")}
+                />
+                <datalist id="subcategory-options">
+                  {subOptions.map((s) => (
+                    <option key={s.id} value={s.name} />
+                  ))}
+                </datalist>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="room">Room</Label>
+              <select
+                id="room"
+                value={draft.room_id}
+                onChange={set("room_id")}
+                className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <option value="">No room</option>
+                {tax?.rooms.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </fieldset>
           <div className="space-y-1.5">
             <Label htmlFor="image">Image link</Label>
             <Input

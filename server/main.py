@@ -4,7 +4,7 @@ from typing import Literal
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from server import auth, db, items
+from server import auth, db, items, taxonomy
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("shortlist")
@@ -12,6 +12,7 @@ log = logging.getLogger("shortlist")
 app = FastAPI(title="Shortlist API", docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.include_router(auth.router)
 app.include_router(items.router)
+app.include_router(taxonomy.router)
 
 
 class Health(BaseModel):

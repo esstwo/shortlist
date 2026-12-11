@@ -29,7 +29,7 @@ function AppLayout() {
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-10 border-b bg-background/85 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4">
           <Link to="/" className="flex items-center gap-2">
             <img src="/favicon.svg" alt="" className="size-7" />
             <span className="text-lg font-semibold tracking-tight">Shortlist</span>

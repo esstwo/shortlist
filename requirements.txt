@@ -8,3 +8,4 @@ itsdangerous>=2.2
 httpx[http2]>=0.28
 beautifulsoup4>=4.12
 lxml>=5.3
+anthropic>=2.20

@@ -93,7 +93,7 @@ login_attempts (ip, attempted_at)
 - [x] **1. Auth** — password + person picker, session cookie, rate limit
 - [x] **2. Add item + extraction** — URL normalize, dedupe, fetch/parse pipeline, manual edit, ScraperAPI fallback, Save to Shortlist button
   - Store results from a laptop (2026-12-11): Walmart, Wayfair, IKEA complete; Amazon complete most of the time (random bot challenge, one retry); Target has no price in its HTML, so the price is typed by hand; Home Depot always blocked (Akamai), so details are typed by hand. On Vercel (data-center IPs) Amazon and Wayfair are blocked too. Fixes: ScraperAPI fallback when a direct fetch is blocked (SCRAPER_API_KEY, free plan), and a "Save to Shortlist" bookmarklet that sends the page the browser already rendered (works on every store, including Home Depot).
-- [ ] **3. AI categorization** — Haiku prompt, taxonomy reuse, rooms seed
+- [~] **3. AI categorization** — Haiku prompt, taxonomy reuse, rooms seed, manual override, browse by category/room (built + tested locally)
 - [ ] **4. Browse UI** — category/room views, grid, filters, item detail
 - [ ] **5. Shortlisting** — status, votes, comments
 - [ ] **6. Taxonomy management + polish** — rename/merge categories, "add to home screen" icon, empty states

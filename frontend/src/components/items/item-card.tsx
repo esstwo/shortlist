@@ -7,10 +7,13 @@ import { formatPrice, hostOf, needsDetails, type Item } from "@/lib/items";
 export function ItemCard({
   item,
   people,
+  label,
   onOpen,
 }: {
   item: Item;
   people: string[];
+  /** e.g. "Couch · Living room" */
+  label?: string | null;
   onOpen: (item: Item) => void;
 }) {
   const price = formatPrice(item.price, item.currency);
@@ -43,6 +46,7 @@ export function ItemCard({
         <p className="line-clamp-2 text-sm leading-snug font-medium">
           {item.title ?? <span className="text-muted-foreground italic">{hostOf(item.url)}</span>}
         </p>
+        {label && <p className="truncate text-xs text-muted-foreground">{label}</p>}
         <p className="mt-auto pt-1 text-base font-semibold">
           {price ?? <span className="text-sm font-normal text-muted-foreground">No price</span>}
         </p>
