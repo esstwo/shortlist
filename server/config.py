@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     app_password_hash: str = ""
     session_secret: str = ""
     people: str = "Sumedh,Yogeeta"
+    # Optional: ScraperAPI key, used only when a store blocks our direct fetch.
+    scraper_api_key: str = ""
+
     # Set false only for local dev over plain http.
     cookie_secure: bool = True
 

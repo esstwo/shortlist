@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { ExternalLink, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -116,8 +117,12 @@ function ItemEditor({ item, onClose }: { item: Item; onClose: () => void }) {
       {needsDetails(item) && (
         <div className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between">
           <span>
-            {item.store ?? hostOf(item.url)} didn't share all the details. Try again, or fill them
-            in below.
+            {item.store ?? hostOf(item.url)} didn't share all the details. On a computer, open the
+            product and click your{" "}
+            <Link to="/save-button" className="font-medium underline">
+              Save to Shortlist button
+            </Link>
+            , or fill them in below.
           </span>
           <Button
             size="sm"

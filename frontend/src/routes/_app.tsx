@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Outlet, redirect, useNavigate } from "@tanstack/react-router";
-import { LogOut } from "lucide-react";
+import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
+import { Bookmark, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PersonAvatar } from "@/components/person-avatar";
 import { logout, meQuery } from "@/lib/auth";
@@ -30,11 +30,17 @@ function AppLayout() {
     <div className="min-h-dvh">
       <header className="sticky top-0 z-10 border-b bg-background/85 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-          <div className="flex items-center gap-2">
+          <Link to="/" className="flex items-center gap-2">
             <img src="/favicon.svg" alt="" className="size-7" />
             <span className="text-lg font-semibold tracking-tight">Shortlist</span>
-          </div>
+          </Link>
           <div className="flex items-center gap-2">
+            <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
+              <Link to="/save-button">
+                <Bookmark className="size-4" />
+                <span className="hidden sm:inline">Save button</span>
+              </Link>
+            </Button>
             <PersonAvatar person={me.person} people={me.people} className="size-7 text-xs" />
             <span className="hidden text-sm sm:inline">{me.person}</span>
             <Button

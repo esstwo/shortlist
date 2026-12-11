@@ -212,8 +212,19 @@ def from_wayfair(html: str) -> dict:
     return {}
 
 
+RENDERED_PRICE_SELECTORS = (
+    '[data-test="product-price"]',  # Target (rendered page from the browser button)
+    '[data-testid="PriceDisplay"]',  # Wayfair
+    '[data-automation-id="product-price"] [itemprop="price"]',  # Walmart
+    "#standard-price .price-format__main-price",  # Home Depot
+)
+
+
 def from_generic_price(soup: BeautifulSoup) -> dict:
-    """Last resort for price: microdata itemprop=price."""
+    """Last resort for price: known rendered price elements, then microdata itemprop=price."""
+    for sel in RENDERED_PRICE_SELECTORS:
+        if (el := soup.select_one(sel)) and (price := parse_price(el.get_text(" "))):
+            return {"price": price}
     el = soup.find(attrs={"itemprop": "price"})
     if el is not None:
         raw = el.get("content") or el.get_text()

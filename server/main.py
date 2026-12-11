@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from server import auth, db, items
 
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("shortlist")
 
 app = FastAPI(title="Shortlist API", docs_url="/api/docs", openapi_url="/api/openapi.json")

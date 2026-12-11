@@ -10,11 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as CaptureRouteImport } from './routes/capture'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppSaveButtonRouteImport } from './routes/_app/save-button'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CaptureRoute = CaptureRouteImport.update({
+  id: '/capture',
+  path: '/capture',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -27,31 +34,49 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSaveButtonRoute = AppSaveButtonRouteImport.update({
+  id: '/save-button',
+  path: '/save-button',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/capture': typeof CaptureRoute
   '/login': typeof LoginRoute
+  '/save-button': typeof AppSaveButtonRoute
 }
 export interface FileRoutesByTo {
+  '/capture': typeof CaptureRoute
   '/login': typeof LoginRoute
+  '/save-button': typeof AppSaveButtonRoute
   '/': typeof AppIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
+  '/capture': typeof CaptureRoute
   '/login': typeof LoginRoute
+  '/_app/save-button': typeof AppSaveButtonRoute
   '/_app/': typeof AppIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login'
+  fullPaths: '/' | '/capture' | '/login' | '/save-button'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/'
-  id: '__root__' | '/_app' | '/login' | '/_app/'
+  to: '/capture' | '/login' | '/save-button' | '/'
+  id:
+    | '__root__'
+    | '/_app'
+    | '/capture'
+    | '/login'
+    | '/_app/save-button'
+    | '/_app/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
+  CaptureRoute: typeof CaptureRoute
   LoginRoute: typeof LoginRoute
 }
 
@@ -62,6 +87,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/capture': {
+      id: '/capture'
+      path: '/capture'
+      fullPath: '/capture'
+      preLoaderRoute: typeof CaptureRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -78,14 +110,23 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/save-button': {
+      id: '/_app/save-button'
+      path: '/save-button'
+      fullPath: '/save-button'
+      preLoaderRoute: typeof AppSaveButtonRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
+  AppSaveButtonRoute: typeof AppSaveButtonRoute
   AppIndexRoute: typeof AppIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppSaveButtonRoute: AppSaveButtonRoute,
   AppIndexRoute: AppIndexRoute,
 }
 
@@ -93,6 +134,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
+  CaptureRoute: CaptureRoute,
   LoginRoute: LoginRoute,
 }
 export const routeTree = rootRouteImport

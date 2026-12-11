@@ -81,6 +81,35 @@ def looks_blocked(status: int, html: str) -> bool:
     return "/errors/validatecaptcha" in head
 
 
+def _read(resp: httpx.Response) -> tuple[str, int, str]:
+    chunks, size = [], 0
+    for chunk in resp.iter_bytes():
+        size += len(chunk)
+        if size > MAX_BYTES:
+            break
+        chunks.append(chunk)
+    html = b"".join(chunks).decode(resp.encoding or "utf-8", errors="replace")
+    return html, resp.status_code, str(resp.url)
+
+
+def fetch_via_scraper(url: str, api_key: str) -> Page:
+    """Fetch through ScraperAPI (residential proxies). Costs credits, so only used as a
+    fallback after a direct fetch was blocked."""
+    try:
+        with httpx.Client(timeout=httpx.Timeout(45.0, connect=10.0)) as client:
+            with client.stream(
+                "GET",
+                "https://api.scraperapi.com/",
+                params={"api_key": api_key, "url": url, "country_code": "us"},
+            ) as resp:
+                html, status, _ = _read(resp)
+    except httpx.HTTPError as e:
+        raise FetchBlocked(f"scraper error: {e.__class__.__name__}") from e
+    if status != 200 or looks_blocked(status, html):
+        raise FetchBlocked(f"scraper blocked (HTTP {status}, {len(html)} bytes)")
+    return Page(html=html, final_url=url)
+
+
 def fetch_page(url: str) -> Page:
     if not urlsplit(url).hostname:
         raise FetchBlocked("no host")
@@ -94,19 +123,10 @@ def fetch_page(url: str) -> Page:
             event_hooks={"request": [_check_public]},
         ) as client:
             with client.stream("GET", url) as resp:
-                chunks, size = [], 0
-                for chunk in resp.iter_bytes():
-                    size += len(chunk)
-                    if size > MAX_BYTES:
-                        break
-                    chunks.append(chunk)
-                body = b"".join(chunks)
-                encoding = resp.encoding or "utf-8"
-                status, final_url = resp.status_code, str(resp.url)
+                html, status, final_url = _read(resp)
     except httpx.HTTPError as e:
-        raise FetchBlocked(str(e)) from e
+        raise FetchBlocked(f"{e.__class__.__name__}: {e}") from e
 
-    html = body.decode(encoding, errors="replace")
     if looks_blocked(status, html):
-        raise FetchBlocked(f"blocked (HTTP {status})")
+        raise FetchBlocked(f"blocked (HTTP {status}, {len(html)} bytes)")
     return Page(html=html, final_url=final_url)
