@@ -8,7 +8,14 @@ import { AddItemDialog } from "@/components/items/add-item-dialog";
 import { ItemCard, ItemCardSkeleton } from "@/components/items/item-card";
 import { ItemDialog } from "@/components/items/item-dialog";
 import { ApiError } from "@/lib/api";
-import { ADD_ITEM_KEY, addItem, itemsQuery, needsDetails, type Item } from "@/lib/items";
+import {
+  ADD_ITEM_KEY,
+  addItem,
+  formatPrice,
+  itemsQuery,
+  needsDetails,
+  type Item,
+} from "@/lib/items";
 import { categorizePending, categoryPath, roomName, taxonomyQuery } from "@/lib/taxonomy";
 import { Chips, Sidebar, ViewToggle } from "@/components/browse/browse-nav";
 import { FilterBar } from "@/components/browse/filter-bar";
@@ -123,6 +130,10 @@ function Home() {
   const visible = filterByStatus(all, search, me.people);
   const nav = navEntries(tax, search, visible);
   const list = sortItems(filterByPlace(visible, { ...search, by }, tax), search.sort);
+  const total = list.reduce(
+    (t, i) => (i.price == null ? t : { sum: t.sum + i.price, priced: t.priced + 1 }),
+    { sum: 0, priced: 0 },
+  );
   const heading =
     [...nav.top, ...nav.sub]
       .filter((e) => e.active)
@@ -162,6 +173,17 @@ function Home() {
               <h1 className="text-2xl font-semibold tracking-tight">{heading}</h1>
               <p className="text-sm text-muted-foreground">
                 {list.length} {list.length === 1 ? "item" : "items"}
+                {total.priced > 0 && (
+                  <>
+                    {" · "}
+                    <span className="font-medium text-foreground">
+                      {formatPrice(Math.round(total.sum))}
+                    </span>{" "}
+                    total
+                    {total.priced < list.length &&
+                      ` (${list.length - total.priced} without a price)`}
+                  </>
+                )}
               </p>
             </div>
             <FilterBar

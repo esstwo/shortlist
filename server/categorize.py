@@ -23,8 +23,8 @@ For each product, choose:
 Bedding & Bath, Storage, Outdoor, Electronics, Tools & Hardware.
 - subcategory: the specific kind of product, singular, e.g. Couch, Coffee Table, Floor Lamp, \
 Area Rug, Bar Stool, Garage Cabinet.
-- room: where it most likely goes, picked from the given list. Use "Whole house" for things \
-used across rooms, and "Unassigned" when there's no reasonable guess.
+- room: where it most likely goes, picked from the given list. For things used across rooms, \
+use a whole-house room if the list has one; use "Unassigned" when there's no reasonable guess.
 
 Reuse an existing category and subcategory, spelled exactly as listed, whenever one fits. Only \
 invent a new one when none fits. Names are short (1-3 words) and in Title Case. A sofa, couch \

@@ -30,3 +30,20 @@ export function categoryPath(
 
 export const roomName = (tax: Taxonomy | undefined, roomId: number | null) =>
   tax?.rooms.find((r) => r.id === roomId)?.name ?? null;
+
+type ChangeOut = { taxonomy: Taxonomy; merged_into: string | null };
+const json = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) });
+
+export const changeCategory = (id: number, change: { name?: string; parent_id?: number }) =>
+  api<ChangeOut>(`/taxonomy/categories/${id}`, json("PATCH", change));
+
+export const mergeCategory = (id: number, intoId: number) =>
+  api<ChangeOut>(`/taxonomy/categories/${id}/merge`, json("POST", { into_id: intoId }));
+
+export const addRoom = (name: string) => api<Taxonomy>("/taxonomy/rooms", json("POST", { name }));
+export const renameRoom = (id: number, name: string) =>
+  api<Taxonomy>(`/taxonomy/rooms/${id}`, json("PATCH", { name }));
+export const deleteRoom = (id: number) =>
+  api<Taxonomy>(`/taxonomy/rooms/${id}`, { method: "DELETE" });
+export const reorderRooms = (ids: number[]) =>
+  api<Taxonomy>("/taxonomy/rooms/order", json("PUT", { ids }));

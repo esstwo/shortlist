@@ -100,3 +100,15 @@ def test_hearts_and_notes_require_login(client):
         ("delete", "/api/items/1/comments/1"),
     ]:
         assert getattr(client, method)(path).status_code == 401, (method, path)
+
+
+def test_taxonomy_changes_require_login(client):
+    for method, path in [
+        ("patch", "/api/taxonomy/categories/1"),
+        ("post", "/api/taxonomy/categories/1/merge"),
+        ("post", "/api/taxonomy/rooms"),
+        ("patch", "/api/taxonomy/rooms/1"),
+        ("put", "/api/taxonomy/rooms/order"),
+        ("delete", "/api/taxonomy/rooms/1"),
+    ]:
+        assert getattr(client, method)(path).status_code == 401, (method, path)

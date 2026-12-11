@@ -198,7 +198,7 @@ function ItemEditor({
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div
-          className="inline-flex flex-wrap rounded-lg border bg-muted p-0.5 text-sm"
+          className="grid grid-cols-4 rounded-lg border bg-muted p-0.5 text-xs sm:inline-flex sm:text-sm"
           role="radiogroup"
           aria-label="Status"
         >
@@ -210,7 +210,7 @@ function ItemEditor({
               aria-checked={item.status === s}
               onClick={() => item.status !== s && setStatus.mutate(s)}
               className={cn(
-                "rounded-md px-2.5 py-1 font-medium transition",
+                "rounded-md px-1 py-1.5 font-medium whitespace-nowrap transition sm:px-2.5 sm:py-1",
                 item.status === s
                   ? cn(STATUS[s].badge, "shadow-xs")
                   : "text-muted-foreground hover:text-foreground",
@@ -261,13 +261,14 @@ function ItemEditor({
       )}
 
       <div className="grid gap-5 sm:grid-cols-[200px_1fr]">
-        <div className="space-y-2">
+        {/* Phone: a thumbnail beside the store link, so the fields aren't pushed off screen. */}
+        <div className="flex items-end gap-3 sm:block sm:space-y-2">
           <ProductImage
             src={draft.image_url || null}
             alt={draft.title}
-            className="aspect-square w-full rounded-lg border"
+            className="aspect-square w-28 shrink-0 rounded-lg border sm:w-full"
           />
-          <Button asChild variant="outline" className="w-full">
+          <Button asChild variant="outline" className="min-w-0 flex-1 sm:w-full">
             <a href={item.url} target="_blank" rel="noopener noreferrer">
               Open on {item.store ?? hostOf(item.url)} <ExternalLink className="size-4" />
             </a>

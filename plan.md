@@ -96,7 +96,7 @@ login_attempts (ip, attempted_at)
 - [x] **3. AI categorization** — Haiku prompt, taxonomy reuse, rooms seed, manual override, browse by category/room
 - [x] **4. Browse UI** — category/room views, grid, item detail, status / both-like filters, price sort
 - [x] **5. Shortlisting** — status, votes, comments
-- [ ] **6. Taxonomy management + polish** — rename/merge categories, "add to home screen" icon, empty states
+- [x] **6. Taxonomy management + polish** — Categories page (rename / move / merge, rooms add / rename / reorder / remove), home-screen app icon + manifest, totals per view, phone layout pass
 
 ## 7. Out of scope (later)
 WhatsApp forwarding, phone share-sheet (PWA share target), Amazon wishlist import,

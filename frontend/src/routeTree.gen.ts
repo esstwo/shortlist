@@ -13,6 +13,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as CaptureRouteImport } from './routes/capture'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppCategoriesRouteImport } from './routes/_app/categories'
 import { Route as AppSaveButtonRouteImport } from './routes/_app/save-button'
 
 const AppRoute = AppRouteImport.update({
@@ -34,6 +35,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCategoriesRoute = AppCategoriesRouteImport.update({
+  id: '/categories',
+  path: '/categories',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSaveButtonRoute = AppSaveButtonRouteImport.update({
   id: '/save-button',
   path: '/save-button',
@@ -44,11 +50,13 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/capture': typeof CaptureRoute
   '/login': typeof LoginRoute
+  '/categories': typeof AppCategoriesRoute
   '/save-button': typeof AppSaveButtonRoute
 }
 export interface FileRoutesByTo {
   '/capture': typeof CaptureRoute
   '/login': typeof LoginRoute
+  '/categories': typeof AppCategoriesRoute
   '/save-button': typeof AppSaveButtonRoute
   '/': typeof AppIndexRoute
 }
@@ -57,19 +65,21 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/capture': typeof CaptureRoute
   '/login': typeof LoginRoute
+  '/_app/categories': typeof AppCategoriesRoute
   '/_app/save-button': typeof AppSaveButtonRoute
   '/_app/': typeof AppIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/capture' | '/login' | '/save-button'
+  fullPaths: '/' | '/capture' | '/login' | '/categories' | '/save-button'
   fileRoutesByTo: FileRoutesByTo
-  to: '/capture' | '/login' | '/save-button' | '/'
+  to: '/capture' | '/login' | '/categories' | '/save-button' | '/'
   id:
     | '__root__'
     | '/_app'
     | '/capture'
     | '/login'
+    | '/_app/categories'
     | '/_app/save-button'
     | '/_app/'
   fileRoutesById: FileRoutesById
@@ -110,6 +120,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/categories': {
+      id: '/_app/categories'
+      path: '/categories'
+      fullPath: '/categories'
+      preLoaderRoute: typeof AppCategoriesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/save-button': {
       id: '/_app/save-button'
       path: '/save-button'
@@ -121,11 +138,13 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppCategoriesRoute: typeof AppCategoriesRoute
   AppSaveButtonRoute: typeof AppSaveButtonRoute
   AppIndexRoute: typeof AppIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppCategoriesRoute: AppCategoriesRoute,
   AppSaveButtonRoute: AppSaveButtonRoute,
   AppIndexRoute: AppIndexRoute,
 }

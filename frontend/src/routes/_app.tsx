@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
-import { Bookmark, LogOut } from "lucide-react";
+import { Bookmark, LogOut, Tags } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PersonAvatar } from "@/components/person-avatar";
 import { logout, meQuery } from "@/lib/auth";
@@ -36,7 +36,13 @@ function AppLayout() {
           </Link>
           <div className="flex items-center gap-2">
             <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
-              <Link to="/save-button">
+              <Link to="/categories" aria-label="Categories">
+                <Tags className="size-4" />
+                <span className="hidden sm:inline">Categories</span>
+              </Link>
+            </Button>
+            <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
+              <Link to="/save-button" aria-label="Save button">
                 <Bookmark className="size-4" />
                 <span className="hidden sm:inline">Save button</span>
               </Link>
