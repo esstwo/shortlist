@@ -79,3 +79,8 @@ def test_login_not_configured(client, monkeypatch):
 
 def test_health_stays_public(client):
     assert client.get("/api/health").status_code == 200
+
+
+def test_items_require_login(client):
+    assert client.get("/api/items").status_code == 401
+    assert client.post("/api/items", json={"url": "https://x.com"}).status_code == 401

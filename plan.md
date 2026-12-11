@@ -91,7 +91,8 @@ login_attempts (ip, attempted_at)
 
 - [x] **0. Scaffold** — repo layout (`frontend/`, `api/` FastAPI entrypoint, `vercel.json`), Neon project, single Vercel project, hello-world SPA + `/api/health` deployed end to end; local dev via Vite proxy → uvicorn
 - [x] **1. Auth** — password + person picker, session cookie, rate limit
-- [ ] **2. Add item + extraction** — URL normalize, dedupe, fetch/parse pipeline, manual edit
+- [~] **2. Add item + extraction** — URL normalize, dedupe, fetch/parse pipeline, manual edit (built + tested locally; Vercel test pending)
+  - Store results from a laptop (2026-12-11): Walmart, Wayfair, IKEA complete; Amazon complete most of the time (random bot challenge, one retry); Target has no price in its HTML, so the price is typed by hand; Home Depot always blocked (Akamai), so details are typed by hand. Results from Vercel's servers may be worse.
 - [ ] **3. AI categorization** — Haiku prompt, taxonomy reuse, rooms seed
 - [ ] **4. Browse UI** — category/room views, grid, filters, item detail
 - [ ] **5. Shortlisting** — status, votes, comments

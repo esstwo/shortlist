@@ -26,6 +26,12 @@ cp .env.example .env          # then fill in DATABASE_URL, APP_PASSWORD_HASH, SE
 npm run dev --prefix frontend # http://localhost:5173 (proxies /api → :8000)
 ```
 
+## Trying the extractor
+
+```bash
+.venv/bin/python -m scripts.try_extract "https://www.ikea.com/us/en/p/..."
+```
+
 ## Checks
 
 ```bash
