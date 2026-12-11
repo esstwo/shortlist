@@ -14,6 +14,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ProductImage } from "@/components/items/product-image";
+import { HeartButton } from "@/components/items/heart-button";
+import { NotesThread } from "@/components/items/notes-thread";
+import { PersonAvatar } from "@/components/person-avatar";
+import { cn } from "@/lib/utils";
 import { ApiError } from "@/lib/api";
 import {
   deleteItem,
@@ -21,8 +25,11 @@ import {
   itemsQuery,
   needsDetails,
   refetchItem,
+  STATUS,
+  STATUS_ORDER,
   updateItem,
   type Item,
+  type ItemStatus,
 } from "@/lib/items";
 import { categoryPath, taxonomyQuery, type Taxonomy } from "@/lib/taxonomy";
 
@@ -49,18 +56,51 @@ const toDraft = (item: Item, tax: Taxonomy | undefined): Draft => {
   };
 };
 
-export function ItemDialog({ item, onClose }: { item: Item | null; onClose: () => void }) {
+export function ItemDialog({
+  item,
+  me,
+  people,
+  onClose,
+}: {
+  item: Item | null;
+  me: string;
+  people: string[];
+  onClose: () => void;
+}) {
+  // Bumped after "Try again" so the form re-reads the fetched details (status changes
+  // and hearts must not reset what someone is typing).
+  const [version, setVersion] = useState(0);
   return (
     <Dialog open={item !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
-        {/* Re-keyed on updated_at so the form picks up details from "Try again". */}
-        {item && <ItemEditor key={`${item.id}-${item.updated_at}`} item={item} onClose={onClose} />}
+        {item && (
+          <ItemEditor
+            key={`${item.id}-${version}`}
+            item={item}
+            me={me}
+            people={people}
+            onClose={onClose}
+            onRefetched={() => setVersion((v) => v + 1)}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function ItemEditor({ item, onClose }: { item: Item; onClose: () => void }) {
+function ItemEditor({
+  item,
+  me,
+  people,
+  onClose,
+  onRefetched,
+}: {
+  item: Item;
+  me: string;
+  people: string[];
+  onClose: () => void;
+  onRefetched: () => void;
+}) {
   const queryClient = useQueryClient();
   const { data: tax } = useQuery(taxonomyQuery);
   const [initial] = useState<Draft>(() => toDraft(item, tax));
@@ -110,10 +150,21 @@ function ItemEditor({ item, onClose }: { item: Item; onClose: () => void }) {
     mutationFn: () => refetchItem(item.id),
     onSuccess: (updated) => {
       replaceInCache(updated);
+      onRefetched();
       if (updated.fetch_status === "ok") toast.success("Got the details");
       else toast.message("The store still isn't sharing everything. Fill in the rest below.");
     },
     onError: () => toast.error("Couldn't reach the store"),
+  });
+
+  const setStatus = useMutation({
+    mutationFn: (status: ItemStatus) => updateItem(item.id, { status }),
+    onMutate: (status) => replaceInCache({ ...item, status }),
+    onSuccess: (updated) => replaceInCache(updated),
+    onError: () => {
+      replaceInCache(item);
+      toast.error("Couldn't change the status");
+    },
   });
 
   const remove = useMutation({
@@ -144,6 +195,43 @@ function ItemEditor({ item, onClose }: { item: Item; onClose: () => void }) {
           })}
         </DialogDescription>
       </DialogHeader>
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          className="inline-flex flex-wrap rounded-lg border bg-muted p-0.5 text-sm"
+          role="radiogroup"
+          aria-label="Status"
+        >
+          {STATUS_ORDER.map((s) => (
+            <button
+              key={s}
+              type="button"
+              role="radio"
+              aria-checked={item.status === s}
+              onClick={() => item.status !== s && setStatus.mutate(s)}
+              className={cn(
+                "rounded-md px-2.5 py-1 font-medium transition",
+                item.status === s
+                  ? cn(STATUS[s].badge, "shadow-xs")
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {STATUS[s].label}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          {item.votes
+            .filter((p) => p !== me)
+            .map((p) => (
+              <span key={p} className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                <PersonAvatar person={p} people={people} className="size-6 text-[10px]" />
+                likes this
+              </span>
+            ))}
+          <HeartButton item={item} me={me} showLabel />
+        </div>
+      </div>
 
       {needsDetails(item) && (
         <div className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between">
@@ -321,6 +409,8 @@ function ItemEditor({ item, onClose }: { item: Item; onClose: () => void }) {
           </div>
         </form>
       </div>
+
+      <NotesThread item={item} me={me} people={people} />
     </>
   );
 }

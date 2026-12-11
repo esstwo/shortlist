@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Link2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,17 @@ import { ApiError } from "@/lib/api";
 import { ADD_ITEM_KEY, addItem, itemsQuery, needsDetails, type Item } from "@/lib/items";
 import { categorizePending, categoryPath, roomName, taxonomyQuery } from "@/lib/taxonomy";
 import { Chips, Sidebar, ViewToggle } from "@/components/browse/browse-nav";
-import { NONE, navEntries, type BrowseSearch } from "@/lib/browse";
+import { FilterBar } from "@/components/browse/filter-bar";
+import {
+  STATUS_FILTERS,
+  filterByPlace,
+  filterByStatus,
+  navEntries,
+  sortItems,
+  type BrowseSearch,
+  type SortOrder,
+  type StatusFilter,
+} from "@/lib/browse";
 
 const num = (v: unknown) =>
   v === undefined || v === "" || Number.isNaN(Number(v)) ? undefined : Number(v);
@@ -22,6 +32,11 @@ export const Route = createFileRoute("/_app/")({
     cat: num(s.cat),
     sub: num(s.sub),
     room: num(s.room),
+    status: STATUS_FILTERS.some((f) => f.value === s.status && s.status !== "active")
+      ? (s.status as StatusFilter)
+      : undefined,
+    liked: s.liked === true || s.liked === "true" ? true : undefined,
+    sort: s.sort === "price-asc" || s.sort === "price-desc" ? (s.sort as SortOrder) : undefined,
   }),
   loader: ({ context }) =>
     Promise.all([
@@ -36,6 +51,7 @@ function Home() {
   const search = Route.useSearch();
   const by = search.by ?? "category";
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const items = useQuery(itemsQuery);
   const { data: tax } = useQuery(taxonomyQuery);
   const [addOpen, setAddOpen] = useState(false);
@@ -104,24 +120,9 @@ function Home() {
   }, [items.data, queryClient]);
 
   const all = items.data ?? [];
-  const totals = {
-    all: all.length,
-    uncategorized: all.filter((i) => i.category_id == null).length,
-    noRoom: all.filter((i) => i.room_id == null).length,
-  };
-  const nav = navEntries(tax, search, totals);
-
-  const list = all.filter((i) => {
-    if (by === "room") {
-      if (search.room === undefined) return true;
-      return search.room === NONE ? i.room_id == null : i.room_id === search.room;
-    }
-    if (search.cat === undefined) return true;
-    if (search.cat === NONE) return i.category_id == null;
-    const path = categoryPath(tax, i.category_id);
-    if (path?.top.id !== search.cat) return false;
-    return search.sub === undefined || path.sub?.id === search.sub;
-  });
+  const visible = filterByStatus(all, search, me.people);
+  const nav = navEntries(tax, search, visible);
+  const list = sortItems(filterByPlace(visible, { ...search, by }, tax), search.sort);
   const heading =
     [...nav.top, ...nav.sub]
       .filter((e) => e.active)
@@ -138,7 +139,7 @@ function Home() {
   return (
     <main className="mx-auto max-w-7xl px-4 pt-5 pb-28 sm:pb-12">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <ViewToggle by={by} />
+        <ViewToggle by={by} search={search} />
         <Button onClick={() => setAddOpen(true)} className="hidden sm:inline-flex">
           <Plus className="size-4" /> Add link
         </Button>
@@ -163,9 +164,22 @@ function Home() {
                 {list.length} {list.length === 1 ? "item" : "items"}
               </p>
             </div>
+            <FilterBar
+              search={search}
+              onSort={(sort) =>
+                navigate({
+                  to: "/",
+                  search: { ...search, sort: sort === "new" ? undefined : sort },
+                })
+              }
+            />
             {list.length === 0 && pendingUrls.length === 0 ? (
               <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-                Nothing here.
+                {search.liked
+                  ? "Nothing you've both hearted here yet."
+                  : (search.status ?? "active") === "active"
+                    ? "Nothing still being decided here."
+                    : "Nothing here."}
               </p>
             ) : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
@@ -176,6 +190,7 @@ function Home() {
                   <ItemCard
                     key={item.id}
                     item={item}
+                    me={me.person}
                     people={me.people}
                     label={labelFor(item)}
                     onOpen={(i) => setOpenId(i.id)}
@@ -204,7 +219,12 @@ function Home() {
           add.mutate(url);
         }}
       />
-      <ItemDialog item={openItem} onClose={() => setOpenId(null)} />
+      <ItemDialog
+        item={openItem}
+        me={me.person}
+        people={me.people}
+        onClose={() => setOpenId(null)}
+      />
     </main>
   );
 }

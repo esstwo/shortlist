@@ -25,7 +25,10 @@ Person = Annotated[str, Depends(require_person)]
 ITEM_COLUMNS = """
     id, url, canonical_url, store, title, image_url, price::float8 as price, currency,
     description, category_id, room_id, categorized_by, status, fetch_status, added_by,
-    created_at, updated_at
+    created_at, updated_at,
+    coalesce((select array_agg(v.person order by v.person) from votes v where v.item_id = items.id),
+             '{}') as votes,
+    (select count(*) from comments c where c.item_id = items.id)::int as comment_count
 """
 
 
@@ -47,6 +50,8 @@ class Item(BaseModel):
     added_by: str
     created_at: datetime
     updated_at: datetime
+    votes: list[str]  # people who hearted it
+    comment_count: int
 
 
 class AddItemIn(BaseModel):
@@ -370,3 +375,79 @@ def save_capture(body: SaveCaptureIn, person: Person, response: Response) -> Sav
     if created:
         response.status_code = status.HTTP_201_CREATED
     return SaveCaptureOut(item=_categorized(item_id), created=created)
+
+
+# ---------- hearts ----------
+
+
+@router.put("/{item_id}/vote", response_model=Item)
+def vote(item_id: int, person: Person) -> Item:
+    with db.connect() as conn:
+        _get(conn, item_id)
+        conn.execute(
+            "insert into votes (item_id, person) values (%s, %s) on conflict do nothing",
+            (item_id, person),
+        )
+        return _get(conn, item_id)
+
+
+@router.delete("/{item_id}/vote", response_model=Item)
+def unvote(item_id: int, person: Person) -> Item:
+    with db.connect() as conn:
+        conn.execute("delete from votes where item_id = %s and person = %s", (item_id, person))
+        return _get(conn, item_id)
+
+
+# ---------- notes ----------
+
+
+class Comment(BaseModel):
+    id: int
+    item_id: int
+    person: str
+    body: str
+    created_at: datetime
+
+
+class CommentIn(BaseModel):
+    body: str = Field(min_length=1, max_length=2000)
+
+
+@router.get("/{item_id}/comments", response_model=list[Comment])
+def list_comments(item_id: int, _person: Person) -> list[Comment]:
+    with db.connect() as conn:
+        rows = conn.execute(
+            "select id, item_id, person, body, created_at from comments "
+            "where item_id = %s order by created_at",
+            (item_id,),
+        ).fetchall()
+    return [Comment(**r) for r in rows]
+
+
+@router.post("/{item_id}/comments", response_model=Comment, status_code=status.HTTP_201_CREATED)
+def add_comment(item_id: int, body: CommentIn, person: Person) -> Comment:
+    text = body.body.strip()
+    if not text:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Write something first")
+    with db.connect() as conn:
+        _get(conn, item_id)
+        row = conn.execute(
+            "insert into comments (item_id, person, body) values (%s, %s, %s) "
+            "returning id, item_id, person, body, created_at",
+            (item_id, person, text),
+        ).fetchone()
+    return Comment(**row)
+
+
+@router.delete("/{item_id}/comments/{comment_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_comment(item_id: int, comment_id: int, person: Person) -> Response:
+    with db.connect() as conn:
+        row = conn.execute(
+            "select person from comments where id = %s and item_id = %s", (comment_id, item_id)
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Note not found")
+        if row["person"] != person:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "You can only delete your own notes")
+        conn.execute("delete from comments where id = %s", (comment_id,))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

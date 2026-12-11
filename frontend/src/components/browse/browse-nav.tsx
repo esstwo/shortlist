@@ -1,15 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
-import type { Entry } from "@/lib/browse";
+import type { BrowseSearch, Entry } from "@/lib/browse";
 
-export function ViewToggle({ by }: { by: "category" | "room" }) {
+export function ViewToggle({ by, search }: { by: "category" | "room"; search: BrowseSearch }) {
   return (
     <div className="inline-flex rounded-lg border bg-muted p-0.5 text-sm" role="tablist">
       {(["category", "room"] as const).map((v) => (
         <Link
           key={v}
           to="/"
-          search={{ by: v }}
+          search={{ by: v, status: search.status, liked: search.liked, sort: search.sort }}
           role="tab"
           aria-selected={by === v}
           className={cn(

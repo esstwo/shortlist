@@ -89,3 +89,14 @@ def test_health_stays_public(client):
 def test_items_require_login(client):
     assert client.get("/api/items").status_code == 401
     assert client.post("/api/items", json={"url": "https://x.com"}).status_code == 401
+
+
+def test_hearts_and_notes_require_login(client):
+    for method, path in [
+        ("put", "/api/items/1/vote"),
+        ("delete", "/api/items/1/vote"),
+        ("get", "/api/items/1/comments"),
+        ("post", "/api/items/1/comments"),
+        ("delete", "/api/items/1/comments/1"),
+    ]:
+        assert getattr(client, method)(path).status_code == 401, (method, path)

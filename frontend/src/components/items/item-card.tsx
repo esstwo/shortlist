@@ -1,16 +1,20 @@
-import { PencilLine } from "lucide-react";
+import { Heart, MessageSquare, PencilLine } from "lucide-react";
 import { PersonAvatar } from "@/components/person-avatar";
+import { HeartButton } from "@/components/items/heart-button";
 import { ProductImage } from "@/components/items/product-image";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatPrice, hostOf, needsDetails, type Item } from "@/lib/items";
+import { formatPrice, hostOf, needsDetails, STATUS, type Item } from "@/lib/items";
+import { cn } from "@/lib/utils";
 
 export function ItemCard({
   item,
+  me,
   people,
   label,
   onOpen,
 }: {
   item: Item;
+  me: string;
   people: string[];
   /** e.g. "Couch · Living room" */
   label?: string | null;
@@ -18,11 +22,26 @@ export function ItemCard({
 }) {
   const price = formatPrice(item.price, item.currency);
   const missing = needsDetails(item);
+  const bothLiked = people.length > 1 && people.every((p) => item.votes.includes(p));
+  const others = item.votes.filter((p) => p !== me);
+  const dimmed = item.status === "rejected";
+
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       onClick={() => onOpen(item)}
-      className="group flex flex-col overflow-hidden rounded-xl border bg-card text-left shadow-xs transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen(item);
+        }
+      }}
+      className={cn(
+        "group flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-left shadow-xs transition hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        bothLiked && "ring-2 ring-rose-300",
+        dimmed && "opacity-60",
+      )}
     >
       <div className="relative">
         <ProductImage
@@ -30,15 +49,46 @@ export function ItemCard({
           alt={item.title ?? ""}
           className="aspect-square w-full border-b"
         />
-        {missing && (
-          <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
-            <PencilLine className="size-3" /> Add details
+        <div className="absolute top-2 left-2 flex flex-wrap gap-1">
+          {item.status !== "considering" && (
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5 text-xs font-medium",
+                STATUS[item.status].badge,
+              )}
+            >
+              {STATUS[item.status].label}
+            </span>
+          )}
+          {missing && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+              <PencilLine className="size-3" /> Add details
+            </span>
+          )}
+        </div>
+        {bothLiked && (
+          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-xs font-medium text-white shadow-sm">
+            <Heart className="size-3 fill-white" /> Both
           </span>
         )}
+        <div className="absolute right-2 bottom-2 flex items-center gap-1">
+          {!bothLiked &&
+            others.map((p) => (
+              <span key={p} className="relative" title={`${p} likes this`}>
+                <PersonAvatar
+                  person={p}
+                  people={people}
+                  className="size-6 text-[10px] ring-2 ring-white"
+                />
+                <Heart className="absolute -right-1 -bottom-1 size-3 fill-rose-500 text-rose-500" />
+              </span>
+            ))}
+          <HeartButton item={item} me={me} />
+        </div>
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3">
         <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span className="truncate font-medium uppercase tracking-wide">
+          <span className="truncate font-medium tracking-wide uppercase">
             {item.store ?? hostOf(item.url)}
           </span>
           <PersonAvatar person={item.added_by} people={people} className="size-5 text-[10px]" />
@@ -47,11 +97,18 @@ export function ItemCard({
           {item.title ?? <span className="text-muted-foreground italic">{hostOf(item.url)}</span>}
         </p>
         {label && <p className="truncate text-xs text-muted-foreground">{label}</p>}
-        <p className="mt-auto pt-1 text-base font-semibold">
-          {price ?? <span className="text-sm font-normal text-muted-foreground">No price</span>}
-        </p>
+        <div className="mt-auto flex items-end justify-between pt-1">
+          <p className="text-base font-semibold">
+            {price ?? <span className="text-sm font-normal text-muted-foreground">No price</span>}
+          </p>
+          {item.comment_count > 0 && (
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+              <MessageSquare className="size-3.5" /> {item.comment_count}
+            </span>
+          )}
+        </div>
       </div>
-    </button>
+    </div>
   );
 }
 

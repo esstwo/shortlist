@@ -22,7 +22,25 @@ export type Item = {
   added_by: string;
   created_at: string;
   updated_at: string;
+  votes: string[];
+  comment_count: number;
 };
+
+export type Comment = {
+  id: number;
+  item_id: number;
+  person: string;
+  body: string;
+  created_at: string;
+};
+
+export const STATUS: Record<ItemStatus, { label: string; badge: string }> = {
+  considering: { label: "Considering", badge: "bg-secondary text-secondary-foreground" },
+  shortlisted: { label: "Shortlisted", badge: "bg-primary text-primary-foreground" },
+  purchased: { label: "Bought", badge: "bg-emerald-700 text-white" },
+  rejected: { label: "Not this one", badge: "bg-muted text-muted-foreground" },
+};
+export const STATUS_ORDER: ItemStatus[] = ["considering", "shortlisted", "purchased", "rejected"];
 
 export type ItemUpdate = Partial<{
   title: string | null;
@@ -72,3 +90,18 @@ export function hostOf(url: string): string {
 
 export const needsDetails = (item: Item) =>
   item.fetch_status !== "ok" && (!item.title || !item.image_url || item.price == null);
+
+export const setVote = (id: number, liked: boolean) =>
+  api<Item>(`/items/${id}/vote`, { method: liked ? "PUT" : "DELETE" });
+
+export const commentsQuery = (itemId: number) =>
+  queryOptions({
+    queryKey: ["comments", itemId],
+    queryFn: () => api<Comment[]>(`/items/${itemId}/comments`),
+  });
+
+export const addComment = (itemId: number, body: string) =>
+  api<Comment>(`/items/${itemId}/comments`, { method: "POST", body: JSON.stringify({ body }) });
+
+export const deleteComment = (itemId: number, commentId: number) =>
+  api<void>(`/items/${itemId}/comments/${commentId}`, { method: "DELETE" });
