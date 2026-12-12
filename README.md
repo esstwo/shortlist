@@ -57,6 +57,19 @@ The **Categories** page (tag icon in the header) is for tidying up:
 - Filters live in the page address, so a view like "Living room, both like" can be
   bookmarked.
 
+### Comparing
+- In a type view (e.g. Furniture → Couch), **Compare** opens up to 4 of them side by
+  side, hearted and shortlisted ones first. Anywhere else, **Select to compare**, tap
+  2–4 cards, then **Compare**.
+- Rows line up price, hearts, status, size (W × D × H in), type-specific measurements
+  like seat depth, material, color and rating, with **Cheapest**, **Smallest /
+  Largest** and **Best rated** marked. Rows that are the same for all are folded away.
+- **Pick this one** shortlists that item and leaves the others alone. Each comparison
+  has its own link you can send.
+- Details are read from the store page when an item is added. For items saved earlier,
+  or if something's missing, use **Refresh details** in the item window (or the Save
+  button on the store page), or edit them by hand under **Details**.
+
 ### On a phone
 Open the site and add it to your home screen (iPhone: Share → Add to Home Screen;
 Android: ⋮ → Add to Home screen). It opens full-screen like an app. On iPhone the

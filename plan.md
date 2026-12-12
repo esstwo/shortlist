@@ -97,11 +97,77 @@ login_attempts (ip, attempted_at)
 - [x] **4. Browse UI** — category/room views, grid, item detail, status / both-like filters, price sort
 - [x] **5. Shortlisting** — status, votes, comments
 - [x] **6. Taxonomy management + polish** — Categories page (rename / move / merge, rooms add / rename / reorder / remove), home-screen app icon + manifest, totals per view, phone layout pass
+- [x] **7. Compare** — side-by-side view of 2–4 items with their specs lined up; see §9
 
 ## 7. Out of scope (later)
 WhatsApp forwarding, phone share-sheet (PWA share target), Amazon wishlist import,
-price-drop tracking, side-by-side compare, budgets per room.
+price-drop tracking, budgets per room.
 
 ## 8. Still needed from you
 1. The shared password (you'll set it yourself as an env var; I'll give you a one-line command to hash it).
 2. An Anthropic API key (reuse the one from Yaadi/medsafe?) and a Neon account login for the new project.
+
+## 9. Compare (phase 7, built 2026-12-11)
+
+The point: once a type has a few candidates (three couches, two rugs), see them
+side by side with the details that actually differ, and settle on one.
+
+### How it works for you
+1. **Pick what to compare.**
+   - In any type view (e.g. Furniture → Couch), a **Compare** button opens all of
+     them side by side (up to 4; with more, it takes the 4 that are hearted or
+     shortlisted first, then newest).
+   - Anywhere else, **Select** turns on checkboxes on the cards; a tray at the bottom
+     shows "3 selected · Compare". Mixing types is allowed (couch vs. sectional).
+2. **The compare view** (`/compare?ids=4,9,11`, so a comparison is a link you can
+   send each other):
+   - One column per item: photo, name, store, price, status, both hearts, note count.
+   - Then the **spec rows** lined up across items: dimensions (W × D × H, plus the
+     size that matters for that kind of thing, e.g. seat depth for a couch or 8 × 10 ft
+     for a rug), material, color, and rating with review count. Rows where every item
+     is the same are collapsed under "Same for all".
+   - **Highlights** computed from the numbers, no AI: cheapest, smallest / largest,
+     best rated.
+   - Notes from both of you shown under each column, with the box to add one.
+3. **Decide from there.** Heart and change status in place. **Pick this one** marks
+   that item Shortlisted and leaves the others as they are.
+4. **Phone:** two columns at a time with the row labels pinned; swipe for the rest.
+   Laptop: up to 4 columns.
+
+### Where the specs come from
+Today only title, photo, price and a short description are kept, so specs need new
+extraction:
+- **At add time:** after fetching the page (direct, ScraperAPI, or the Save button's
+  captured HTML), pull the spec text the stores already publish — JSON-LD
+  `additionalProperty`, Amazon's "Product details" / "Technical details" tables,
+  Wayfair's and Home Depot's spec tables, IKEA's measurements — trimmed to a few KB.
+- **Claude Haiku normalizes** that text into a small, fixed-shape JSON: dimensions in
+  inches, material, color, rating, review count, plus a few type-specific size
+  extras such as "seat depth" or "rug size". This rides in the same
+  call that already sorts the item, so it adds little time or cost.
+- **Lining up across items:** Claude is shown the extras labels already used for each
+  type and reuses them (like category names), so no compare-time call or cache is
+  needed; the compare view matches rows by label.
+- **Existing items** are not backfilled automatically. A new **Refresh details**
+  button in the item window, or the Save button on the store page, fills them in on
+  demand. For blocked stores, Refresh uses ScraperAPI credits; the Save button doesn't.
+- Specs stay editable by hand, like everything else.
+
+### Changes
+- **DB:** `items.specs jsonb` (normalized), `items.spec_text text` (raw, trimmed, so
+  specs can be re-derived without refetching) — migration 005.
+- **API:** spec extraction (`server/extract/specs.py`) inside the existing add /
+  capture / refetch paths; specs ride in the item list, and `PATCH /api/items/{id}`
+  accepts hand-edited specs. No separate compare endpoint: the client builds the rows.
+- **Frontend:** select mode + tray, Compare button on type views, `/compare` route,
+  "Specs" section in the item window (view / edit).
+- **Cost:** a few hundred extra Haiku tokens per item (well under a cent); no new
+  services.
+
+### Decisions (2026-12-11)
+| Question | Decision |
+|---|---|
+| Details to line up | Dimensions (incl. type-specific size), material & color, rating & reviews. Not delivery / assembly / returns |
+| "Pick this one" | Marks it Shortlisted only; the others are left alone |
+| Items per comparison | Up to 4 (2 visible at a time on a phone) |
+| Existing items | No automatic backfill; new items get specs on add, older ones via **Refresh details** or the Save button |

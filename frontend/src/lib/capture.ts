@@ -22,6 +22,7 @@ export type CapturePreview = {
   price: number | null;
   currency: string | null;
   description: string | null;
+  spec_text: string | null;
   fetch_status: "ok" | "partial" | "blocked";
   existing_item_id: number | null;
 };
@@ -47,6 +48,7 @@ export const saveCapture = (data: {
   currency: string | null;
   store: string | null;
   description: string | null;
+  spec_text: string | null;
 }) =>
   api<{ item: Item; created: boolean }>("/items/save-capture", {
     method: "POST",

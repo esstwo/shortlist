@@ -14,6 +14,7 @@ import { Route as CaptureRouteImport } from './routes/capture'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppCategoriesRouteImport } from './routes/_app/categories'
+import { Route as AppCompareRouteImport } from './routes/_app/compare'
 import { Route as AppSaveButtonRouteImport } from './routes/_app/save-button'
 
 const AppRoute = AppRouteImport.update({
@@ -40,6 +41,11 @@ const AppCategoriesRoute = AppCategoriesRouteImport.update({
   path: '/categories',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCompareRoute = AppCompareRouteImport.update({
+  id: '/compare',
+  path: '/compare',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSaveButtonRoute = AppSaveButtonRouteImport.update({
   id: '/save-button',
   path: '/save-button',
@@ -51,12 +57,14 @@ export interface FileRoutesByFullPath {
   '/capture': typeof CaptureRoute
   '/login': typeof LoginRoute
   '/categories': typeof AppCategoriesRoute
+  '/compare': typeof AppCompareRoute
   '/save-button': typeof AppSaveButtonRoute
 }
 export interface FileRoutesByTo {
   '/capture': typeof CaptureRoute
   '/login': typeof LoginRoute
   '/categories': typeof AppCategoriesRoute
+  '/compare': typeof AppCompareRoute
   '/save-button': typeof AppSaveButtonRoute
   '/': typeof AppIndexRoute
 }
@@ -66,20 +74,23 @@ export interface FileRoutesById {
   '/capture': typeof CaptureRoute
   '/login': typeof LoginRoute
   '/_app/categories': typeof AppCategoriesRoute
+  '/_app/compare': typeof AppCompareRoute
   '/_app/save-button': typeof AppSaveButtonRoute
   '/_app/': typeof AppIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/capture' | '/login' | '/categories' | '/save-button'
+  fullPaths:
+    '/' | '/capture' | '/login' | '/categories' | '/compare' | '/save-button'
   fileRoutesByTo: FileRoutesByTo
-  to: '/capture' | '/login' | '/categories' | '/save-button' | '/'
+  to: '/capture' | '/login' | '/categories' | '/compare' | '/save-button' | '/'
   id:
     | '__root__'
     | '/_app'
     | '/capture'
     | '/login'
     | '/_app/categories'
+    | '/_app/compare'
     | '/_app/save-button'
     | '/_app/'
   fileRoutesById: FileRoutesById
@@ -127,6 +138,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCategoriesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/compare': {
+      id: '/_app/compare'
+      path: '/compare'
+      fullPath: '/compare'
+      preLoaderRoute: typeof AppCompareRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/save-button': {
       id: '/_app/save-button'
       path: '/save-button'
@@ -139,12 +157,14 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppCategoriesRoute: typeof AppCategoriesRoute
+  AppCompareRoute: typeof AppCompareRoute
   AppSaveButtonRoute: typeof AppSaveButtonRoute
   AppIndexRoute: typeof AppIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppCategoriesRoute: AppCategoriesRoute,
+  AppCompareRoute: AppCompareRoute,
   AppSaveButtonRoute: AppSaveButtonRoute,
   AppIndexRoute: AppIndexRoute,
 }

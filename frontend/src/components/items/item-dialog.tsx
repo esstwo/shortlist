@@ -16,6 +16,8 @@ import { Label } from "@/components/ui/label";
 import { ProductImage } from "@/components/items/product-image";
 import { HeartButton } from "@/components/items/heart-button";
 import { NotesThread } from "@/components/items/notes-thread";
+import { SpecsSection } from "@/components/items/specs-section";
+import { hasSpecs } from "@/lib/specs";
 import { PersonAvatar } from "@/components/person-avatar";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/lib/api";
@@ -151,8 +153,11 @@ function ItemEditor({
     onSuccess: (updated) => {
       replaceInCache(updated);
       onRefetched();
-      if (updated.fetch_status === "ok") toast.success("Got the details");
-      else toast.message("The store still isn't sharing everything. Fill in the rest below.");
+      if (updated.fetch_status !== "ok")
+        toast.message("The store still isn't sharing everything. Fill in the rest below.");
+      else if (!hasSpecs(updated.specs))
+        toast.message("Got what the store shares; it doesn't list size or materials.");
+      else toast.success("Got the details");
     },
     onError: () => toast.error("Couldn't reach the store"),
   });
@@ -410,6 +415,8 @@ function ItemEditor({
           </div>
         </form>
       </div>
+
+      <SpecsSection item={item} refreshing={refetch.isPending} onRefresh={() => refetch.mutate()} />
 
       <NotesThread item={item} me={me} people={people} />
     </>

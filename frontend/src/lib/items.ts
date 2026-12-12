@@ -24,6 +24,22 @@ export type Item = {
   updated_at: string;
   votes: string[];
   comment_count: number;
+  /** null = never derived; all-empty = the page had none. */
+  specs: Specs | null;
+  /** Spec text saved but not turned into specs yet. */
+  specs_pending: boolean;
+};
+
+export type SpecExtra = { label: string; value: string };
+export type Specs = {
+  width_in: number | null;
+  depth_in: number | null;
+  height_in: number | null;
+  material: string | null;
+  color: string | null;
+  rating: number | null;
+  review_count: number | null;
+  extras: SpecExtra[];
 };
 
 export type Comment = {
@@ -51,6 +67,7 @@ export type ItemUpdate = Partial<{
   category: string | null;
   subcategory: string | null;
   room_id: number | null;
+  specs: Specs | null;
 }>;
 
 export const itemsQuery = queryOptions({

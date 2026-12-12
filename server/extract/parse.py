@@ -12,6 +12,7 @@ from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
+from server.extract.specs import spec_text
 from server.extract.urls import _site_key, store_name
 
 FetchStatus = Literal["ok", "partial", "blocked"]
@@ -26,6 +27,7 @@ class Extracted:
     price: Decimal | None = None
     currency: str | None = None
     description: str | None = None
+    spec_text: str | None = None  # raw "Label: value" lines; see extract/specs.py
     fetch_status: FetchStatus = "partial"
 
 
@@ -70,6 +72,7 @@ def clean_title(title: str | None) -> str | None:
     title = re.sub(r"^Amazon\.com\s*:\s*", "", title, flags=re.IGNORECASE)
     title = re.sub(r"\s*:\s*[^:]+$", "", title) if title.lower().endswith(": home & kitchen") else title
     title = TITLE_SUFFIXES.sub("", title)
+    title = re.sub(r"\s*&\s*Reviews$", "", title.strip(" -|:"), flags=re.IGNORECASE)  # Wayfair
     return title.strip(" -|:") or None
 
 
@@ -271,6 +274,7 @@ def parse_product(html: str, final_url: str) -> Extracted:
         price=merged.get("price"),
         currency=(merged.get("currency") or "USD").upper()[:3],
         description=_clean(merged.get("description"), 1000),
+        spec_text=spec_text(soup, html, site),
     )
     filled = sum(bool(x) for x in (result.title, result.image_url, result.price))
     result.fetch_status = "ok" if filled == 3 else "partial" if filled else "blocked"

@@ -151,6 +151,7 @@ function PreviewForm({
           currency: preview.currency,
           store: preview.store,
           description: preview.description,
+          spec_text: preview.spec_text,
         });
       }}
     >

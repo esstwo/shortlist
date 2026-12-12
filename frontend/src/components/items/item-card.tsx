@@ -1,4 +1,4 @@
-import { Heart, MessageSquare, PencilLine } from "lucide-react";
+import { Check, Heart, MessageSquare, PencilLine } from "lucide-react";
 import { PersonAvatar } from "@/components/person-avatar";
 import { HeartButton } from "@/components/items/heart-button";
 import { ProductImage } from "@/components/items/product-image";
@@ -11,6 +11,7 @@ export function ItemCard({
   me,
   people,
   label,
+  selected,
   onOpen,
 }: {
   item: Item;
@@ -18,8 +19,11 @@ export function ItemCard({
   people: string[];
   /** e.g. "Couch · Living room" */
   label?: string | null;
+  /** Set while choosing items to compare: the card toggles instead of opening. */
+  selected?: boolean;
   onOpen: (item: Item) => void;
 }) {
+  const selecting = selected !== undefined;
   const price = formatPrice(item.price, item.currency);
   const missing = needsDetails(item);
   const bothLiked = people.length > 1 && people.every((p) => item.votes.includes(p));
@@ -30,6 +34,7 @@ export function ItemCard({
     <div
       role="button"
       tabIndex={0}
+      aria-pressed={selecting ? selected : undefined}
       onClick={() => onOpen(item)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -40,7 +45,8 @@ export function ItemCard({
       className={cn(
         "group flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-left shadow-xs transition hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         bothLiked && "ring-2 ring-rose-300",
-        dimmed && "opacity-60",
+        dimmed && !selected && "opacity-60",
+        selected && "ring-2 ring-primary",
       )}
     >
       <div className="relative">
@@ -66,6 +72,19 @@ export function ItemCard({
             </span>
           )}
         </div>
+        {selecting && (
+          <span
+            className={cn(
+              "absolute top-2 right-2 flex size-7 items-center justify-center rounded-full border-2 shadow-sm",
+              selected
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-foreground/30 bg-white/90",
+            )}
+            aria-hidden
+          >
+            {selected && <Check className="size-4" />}
+          </span>
+        )}
         {bothLiked && (
           <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-xs font-medium text-white shadow-sm">
             <Heart className="size-3 fill-white" /> Both

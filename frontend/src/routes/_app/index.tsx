@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Link2, Plus } from "lucide-react";
+import { Columns3, Link2, ListChecks, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AddItemDialog } from "@/components/items/add-item-dialog";
@@ -29,6 +29,9 @@ import {
   type SortOrder,
   type StatusFilter,
 } from "@/lib/browse";
+import { pickForCompare } from "@/lib/specs";
+
+const MAX_COMPARE = 4;
 
 const num = (v: unknown) =>
   v === undefined || v === "" || Number.isNaN(Number(v)) ? undefined : Number(v);
@@ -64,6 +67,19 @@ function Home() {
   const [addOpen, setAddOpen] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
   const openItem = items.data?.find((i) => i.id === openId) ?? null;
+  // Choosing items to compare: null = not choosing.
+  const [picked, setPicked] = useState<number[] | null>(null);
+  const togglePick = (id: number) =>
+    setPicked((p) => {
+      if (!p) return p;
+      if (p.includes(id)) return p.filter((x) => x !== id);
+      if (p.length >= MAX_COMPARE) {
+        toast.message(`Up to ${MAX_COMPARE} at a time`);
+        return p;
+      }
+      return [...p, id];
+    });
+  const compare = (ids: number[]) => navigate({ to: "/compare", search: { ids: ids.join(",") } });
 
   const add = useMutation({
     mutationKey: ADD_ITEM_KEY,
@@ -114,7 +130,8 @@ function Home() {
   // Sort anything that slipped through unsorted (Claude hiccup, or added before sorting existed).
   const triedPending = useRef(false);
   useEffect(() => {
-    if (triedPending.current || !items.data?.some((i) => i.title && !i.categorized_by)) return;
+    const needsClaude = (i: Item) => (i.title && !i.categorized_by) || i.specs_pending;
+    if (triedPending.current || !items.data?.some(needsClaude)) return;
     triedPending.current = true;
     categorizePending()
       .then(({ categorized }) => {
@@ -186,6 +203,18 @@ function Home() {
                 )}
               </p>
             </div>
+            <div className="flex flex-wrap gap-2">
+              {search.sub !== undefined && list.length >= 2 && !picked && (
+                <Button size="sm" onClick={() => compare(pickForCompare(list).map((i) => i.id))}>
+                  <Columns3 className="size-4" /> Compare {Math.min(list.length, MAX_COMPARE)}
+                </Button>
+              )}
+              {!picked && list.length >= 2 && (
+                <Button size="sm" variant="outline" onClick={() => setPicked([])}>
+                  <ListChecks className="size-4" /> Select to compare
+                </Button>
+              )}
+            </div>
             <FilterBar
               search={search}
               onSort={(sort) =>
@@ -215,7 +244,8 @@ function Home() {
                     me={me.person}
                     people={me.people}
                     label={labelFor(item)}
-                    onOpen={(i) => setOpenId(i.id)}
+                    selected={picked ? picked.includes(item.id) : undefined}
+                    onOpen={(i) => (picked ? togglePick(i.id) : setOpenId(i.id))}
                   />
                 ))}
               </div>
@@ -224,14 +254,37 @@ function Home() {
         </div>
       )}
 
+      {picked && (
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] shadow-lg backdrop-blur">
+          <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
+            <p className="text-sm">
+              <span className="font-medium">{picked.length} selected</span>
+              <span className="text-muted-foreground">
+                {picked.length < 2 ? " · pick 2 to 4" : ` · up to ${MAX_COMPARE}`}
+              </span>
+            </p>
+            <div className="ml-auto flex gap-2">
+              <Button variant="ghost" onClick={() => setPicked(null)}>
+                <X className="size-4" /> Cancel
+              </Button>
+              <Button disabled={picked.length < 2} onClick={() => compare(picked)}>
+                <Columns3 className="size-4" /> Compare
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Phone: thumb-reachable add button */}
-      <Button
-        onClick={() => setAddOpen(true)}
-        size="lg"
-        className="fixed right-5 bottom-[max(1.25rem,env(safe-area-inset-bottom))] h-14 rounded-full px-6 shadow-lg sm:hidden"
-      >
-        <Plus className="size-5" /> Add link
-      </Button>
+      {!picked && (
+        <Button
+          onClick={() => setAddOpen(true)}
+          size="lg"
+          className="fixed right-5 bottom-[max(1.25rem,env(safe-area-inset-bottom))] h-14 rounded-full px-6 shadow-lg sm:hidden"
+        >
+          <Plus className="size-5" /> Add link
+        </Button>
+      )}
 
       <AddItemDialog
         open={addOpen}

@@ -8,11 +8,12 @@ from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
+from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, HttpUrl
 
 from server import db, extract
 from server.auth import require_person
-from server.categorize import categorize_item
+from server.categorize import clean_specs, enrich_item
 from server.extract.fetch import is_private_host
 from server.extract.parse import parse_product
 from server.extract.urls import InvalidUrl
@@ -25,11 +26,30 @@ Person = Annotated[str, Depends(require_person)]
 ITEM_COLUMNS = """
     id, url, canonical_url, store, title, image_url, price::float8 as price, currency,
     description, category_id, room_id, categorized_by, status, fetch_status, added_by,
-    created_at, updated_at,
+    created_at, updated_at, specs,
+    (spec_text is not null and specs is null) as specs_pending,
     coalesce((select array_agg(v.person order by v.person) from votes v where v.item_id = items.id),
              '{}') as votes,
     (select count(*) from comments c where c.item_id = items.id)::int as comment_count
 """
+
+
+class SpecExtra(BaseModel):
+    label: str = Field(min_length=1, max_length=80)
+    value: str = Field(min_length=1, max_length=80)
+
+
+class Specs(BaseModel):
+    """Comparable specs. Sizes in inches; rating out of 5."""
+
+    width_in: float | None = Field(default=None, gt=0, lt=2000)
+    depth_in: float | None = Field(default=None, gt=0, lt=2000)
+    height_in: float | None = Field(default=None, gt=0, lt=2000)
+    material: str | None = Field(default=None, max_length=80)
+    color: str | None = Field(default=None, max_length=80)
+    rating: float | None = Field(default=None, ge=0, le=5)
+    review_count: int | None = Field(default=None, ge=0)
+    extras: list[SpecExtra] = Field(default_factory=list, max_length=8)
 
 
 class Item(BaseModel):
@@ -52,6 +72,8 @@ class Item(BaseModel):
     updated_at: datetime
     votes: list[str]  # people who hearted it
     comment_count: int
+    specs: Specs | None  # None = never derived; {} = derived but the page had none
+    specs_pending: bool  # spec text saved, specs not derived yet (Claude hiccup)
 
 
 class AddItemIn(BaseModel):
@@ -68,6 +90,7 @@ class UpdateItemIn(BaseModel):
     category: str | None = Field(default=None, max_length=40)
     subcategory: str | None = Field(default=None, max_length=40)
     room_id: int | None = None
+    specs: Specs | None = None  # edited by hand
 
 
 def _get(conn, item_id: int) -> Item:
@@ -77,15 +100,17 @@ def _get(conn, item_id: int) -> Item:
     return Item(**row)
 
 
+NEEDS_CLAUDE = "(categorized_by is null and title is not null) or (spec_text is not null and specs is null)"
+
+
 def _categorized(item_id: int) -> Item:
-    """Let Claude file the item if nobody has yet, then return its fresh state."""
+    """Let Claude file the item and/or derive its specs if needed, then return it fresh."""
     with db.connect() as conn:
         needs = conn.execute(
-            "select categorized_by is null and title is not null as needs from items where id = %s",
-            (item_id,),
+            f"select {NEEDS_CLAUDE} as needs from items where id = %s", (item_id,)
         ).fetchone()
     if needs and needs["needs"]:
-        categorize_item(item_id)
+        enrich_item(item_id)
     with db.connect() as conn:
         return _get(conn, item_id)
 
@@ -126,8 +151,8 @@ def add_item(body: AddItemIn, person: Person) -> Item:
         _duplicate(conn, canonical)  # catches short links that resolved to a saved product
         row = conn.execute(
             f"""insert into items (url, canonical_url, store, title, image_url, price, currency,
-                                   description, fetch_status, added_by)
-                values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                   description, spec_text, fetch_status, added_by)
+                values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 returning {ITEM_COLUMNS}""",
             (
                 url,
@@ -138,6 +163,7 @@ def add_item(body: AddItemIn, person: Person) -> Item:
                 info.price,
                 info.currency or "USD",
                 info.description,
+                info.spec_text,
                 info.fetch_status,
                 person,
             ),
@@ -151,6 +177,9 @@ def update_item(item_id: int, body: UpdateItemIn, _person: Person) -> Item:
     filing = {k: changes.pop(k) for k in ("category", "subcategory", "room_id") if k in changes}
     if "image_url" in changes and changes["image_url"] is not None:
         changes["image_url"] = str(changes["image_url"])
+    if "specs" in changes:
+        specs = body.specs.model_dump() if body.specs is not None else None
+        changes["specs"] = Jsonb(clean_specs(specs)) if specs is not None else None
     with db.connect() as conn:
         _get(conn, item_id)  # 404 early
         if filing:
@@ -189,12 +218,15 @@ def refetch_item(item_id: int, _person: Person) -> Item:
         item = _get(conn, item_id)
     info = extract.extract(item.url)
     with db.connect() as conn:
-        # Only fill gaps; never overwrite something a person typed in.
+        # Only fill gaps; never overwrite something a person typed in. Specs are the
+        # exception: fresh spec text from the page means deriving them again.
         conn.execute(
             """update items set
                  title = coalesce(title, %s), image_url = coalesce(image_url, %s),
                  price = coalesce(price, %s), description = coalesce(description, %s),
                  fetch_status = case when %s::text = 'blocked' then fetch_status else %s end,
+                 spec_text = coalesce(%s, spec_text),
+                 specs = case when %s::text is null then specs else null end,
                  updated_at = now()
                where id = %s""",
             (
@@ -204,6 +236,8 @@ def refetch_item(item_id: int, _person: Person) -> Item:
                 info.description,
                 info.fetch_status,
                 info.fetch_status,
+                info.spec_text,
+                info.spec_text,
                 item_id,
             ),
         )
@@ -217,17 +251,16 @@ def refetch_item(item_id: int, _person: Person) -> Item:
 
 @router.post("/categorize-pending")
 def categorize_pending(_person: Person) -> dict:
-    """Retry Claude for items that have a title but no category yet (e.g. after an API
+    """Retry Claude for items still unsorted or with underived specs (e.g. after an API
     hiccup, or items added before sorting existed). Small batch to stay within one request."""
     with db.connect() as conn:
         ids = [
             r["id"]
             for r in conn.execute(
-                "select id from items where categorized_by is null and title is not null "
-                "order by created_at desc limit 8"
+                f"select id from items where {NEEDS_CLAUDE} order by created_at desc limit 8"
             )
         ]
-    done = sum(categorize_item(i) for i in ids)
+    done = sum(enrich_item(i) for i in ids)
     return {"categorized": done, "attempted": len(ids)}
 
 
@@ -257,6 +290,7 @@ class CapturePreview(BaseModel):
     price: float | None
     currency: str | None
     description: str | None
+    spec_text: str | None
     fetch_status: Literal["ok", "partial", "blocked"]
     existing_item_id: int | None
 
@@ -303,6 +337,7 @@ async def capture(
         price=float(info.price) if info.price is not None else None,
         currency=info.currency,
         description=info.description,
+        spec_text=info.spec_text,
         fetch_status=info.fetch_status,
         existing_item_id=row["id"] if row else None,
     )
@@ -316,6 +351,7 @@ class SaveCaptureIn(BaseModel):
     currency: str | None = Field(default="USD", max_length=3)
     store: str | None = Field(default=None, max_length=60)
     description: str | None = Field(default=None, max_length=1000)
+    spec_text: str | None = Field(default=None, max_length=4000)
 
 
 class SaveCaptureOut(BaseModel):
@@ -342,9 +378,21 @@ def save_capture(body: SaveCaptureIn, person: Person, response: Response) -> Sav
                 """update items set
                      title = coalesce(title, %s), image_url = coalesce(image_url, %s),
                      price = coalesce(price, %s), description = coalesce(description, %s),
-                     store = coalesce(store, %s), updated_at = now()
+                     store = coalesce(store, %s),
+                     spec_text = coalesce(%s, spec_text),
+                     specs = case when %s::text is null then specs else null end,
+                     updated_at = now()
                    where id = %s""",
-                (body.title, image, body.price, body.description, body.store, existing["id"]),
+                (
+                    body.title,
+                    image,
+                    body.price,
+                    body.description,
+                    body.store,
+                    body.spec_text,
+                    body.spec_text,
+                    existing["id"],
+                ),
             )
             conn.execute(
                 "update items set fetch_status = 'ok' where id = %s and title is not null "
@@ -355,8 +403,8 @@ def save_capture(body: SaveCaptureIn, person: Person, response: Response) -> Sav
         else:
             row = conn.execute(
                 """insert into items (url, canonical_url, store, title, image_url, price,
-                                      currency, description, fetch_status, added_by)
-                   values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) returning id""",
+                                      currency, description, spec_text, fetch_status, added_by)
+                   values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) returning id""",
                 (
                     url,
                     canonical,
@@ -366,6 +414,7 @@ def save_capture(body: SaveCaptureIn, person: Person, response: Response) -> Sav
                     body.price,
                     (body.currency or "USD").upper(),
                     body.description,
+                    body.spec_text,
                     fetch_status,
                     person,
                 ),
