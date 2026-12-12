@@ -30,6 +30,8 @@ import {
   type StatusFilter,
 } from "@/lib/browse";
 import { pickForCompare } from "@/lib/specs";
+import { activityQuery } from "@/lib/activity";
+import { WhatsNew } from "@/components/whats-new";
 
 const MAX_COMPARE = 4;
 
@@ -64,6 +66,8 @@ function Home() {
   const navigate = useNavigate();
   const items = useQuery(itemsQuery);
   const { data: tax } = useQuery(taxonomyQuery);
+  const { data: activity } = useQuery(activityQuery);
+  const newIds = new Set(activity?.new_item_ids ?? []);
   const [addOpen, setAddOpen] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
   const openItem = items.data?.find((i) => i.id === openId) ?? null;
@@ -183,6 +187,7 @@ function Home() {
             <Sidebar top={nav.top} sub={nav.sub} />
           </aside>
           <div className="min-w-0 space-y-4">
+            <WhatsNew people={me.people} onOpen={setOpenId} />
             <div className="lg:hidden">
               <Chips top={nav.top} sub={nav.sub} />
             </div>
@@ -245,6 +250,7 @@ function Home() {
                     people={me.people}
                     label={labelFor(item)}
                     selected={picked ? picked.includes(item.id) : undefined}
+                    isNew={newIds.has(item.id)}
                     onOpen={(i) => (picked ? togglePick(i.id) : setOpenId(i.id))}
                   />
                 ))}

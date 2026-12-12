@@ -9,6 +9,8 @@ import { ItemDialog } from "@/components/items/item-dialog";
 import { NotesThread } from "@/components/items/notes-thread";
 import { PersonAvatar } from "@/components/person-avatar";
 import { ProductImage } from "@/components/items/product-image";
+import { TakeCard } from "@/components/compare/take-card";
+import { bestIf, useTake } from "@/lib/use-take";
 import {
   formatPrice,
   hostOf,
@@ -119,6 +121,7 @@ function ComparePage() {
   const items = parseIds(ids)
     .map((id) => all.find((i) => i.id === id))
     .filter((i): i is Item => !!i);
+  const take = useTake(items);
   const without = (id: number) =>
     navigate({
       to: "/compare",
@@ -155,6 +158,8 @@ function ComparePage() {
         </Button>
         <h1 className="text-xl font-semibold tracking-tight">Comparing {items.length}</h1>
       </div>
+
+      {items.length >= 2 && <TakeCard take={take} />}
 
       {/* Phone: label column + 2 items in view, swipe for the rest. Laptop: all 4. */}
       <div className="snap-x snap-mandatory overflow-x-auto pb-2 [scroll-padding-left:var(--label)] [--col:calc((100vw-8rem)/2)] [--label:5.5rem] sm:[--col:13rem] sm:[--label:8rem]">
@@ -212,6 +217,18 @@ function ComparePage() {
               </a>
             </div>
           ))}
+
+          {items.some((i) => bestIf(take, i.id)) && (
+            <Row label="Best if">
+              {items.map((i) => (
+                <Cell key={i.id}>
+                  <span className="text-muted-foreground italic">
+                    {bestIf(take, i.id)?.replace(/^Best if\s*/i, "") ?? ""}
+                  </span>
+                </Cell>
+              ))}
+            </Row>
+          )}
 
           <Row label="Price">
             {items.map((i) => (

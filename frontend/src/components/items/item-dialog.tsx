@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ExternalLink, Loader2, RefreshCw, Sparkles, Trash2 } from "lucide-react";
@@ -34,6 +34,7 @@ import {
   type ItemStatus,
 } from "@/lib/items";
 import { categoryPath, taxonomyQuery, type Taxonomy } from "@/lib/taxonomy";
+import { activityQuery, markItemSeen, type Activity } from "@/lib/activity";
 
 type Draft = {
   title: string;
@@ -72,6 +73,18 @@ export function ItemDialog({
   // Bumped after "Try again" so the form re-reads the fetched details (status changes
   // and hearts must not reset what someone is typing).
   const [version, setVersion] = useState(0);
+  // Opening an item clears its "new" dot.
+  const queryClient = useQueryClient();
+  const itemId = item?.id;
+  useEffect(() => {
+    if (itemId === undefined) return;
+    const activity = queryClient.getQueryData<Activity>(activityQuery.queryKey);
+    if (!activity?.new_item_ids.includes(itemId)) return;
+    queryClient.setQueryData<Activity>(activityQuery.queryKey, (a) =>
+      a ? { ...a, new_item_ids: a.new_item_ids.filter((id) => id !== itemId) } : a,
+    );
+    markItemSeen(itemId).catch(() => undefined);
+  }, [itemId, queryClient]);
   return (
     <Dialog open={item !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">

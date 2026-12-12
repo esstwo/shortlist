@@ -172,7 +172,7 @@ def add_item(body: AddItemIn, person: Person) -> Item:
 
 
 @router.patch("/{item_id}", response_model=Item)
-def update_item(item_id: int, body: UpdateItemIn, _person: Person) -> Item:
+def update_item(item_id: int, body: UpdateItemIn, person: Person) -> Item:
     changes = body.model_dump(exclude_unset=True)
     filing = {k: changes.pop(k) for k in ("category", "subcategory", "room_id") if k in changes}
     if "image_url" in changes and changes["image_url"] is not None:
@@ -196,6 +196,13 @@ def update_item(item_id: int, body: UpdateItemIn, _person: Person) -> Item:
                 filing.get("subcategory"),
                 room_id,
                 by="manual",
+            )
+        if "status" in changes:
+            # Remember who changed it, for the other person's "What's new".
+            conn.execute(
+                "update items set status_changed_by = %s, status_changed_at = now() "
+                "where id = %s and status is distinct from %s",
+                (person, item_id, changes["status"]),
             )
         if changes:
             assignments = ", ".join(f"{col} = %s" for col in changes)
@@ -268,6 +275,11 @@ def categorize_pending(_person: Person) -> dict:
 def delete_item(item_id: int, _person: Person) -> Response:
     with db.connect() as conn:
         deleted = conn.execute("delete from items where id = %s", (item_id,)).rowcount
+        # Saved takes on comparisons that included it (key is the sorted ids, "3,9,12").
+        conn.execute(
+            "delete from compare_takes where %s = any(string_to_array(key, ',')::bigint[])",
+            (item_id,),
+        )
         prune_categories(conn)
     if not deleted:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found")

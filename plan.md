@@ -98,6 +98,7 @@ login_attempts (ip, attempted_at)
 - [x] **5. Shortlisting** — status, votes, comments
 - [x] **6. Taxonomy management + polish** — Categories page (rename / move / merge, rooms add / rename / reorder / remove), home-screen app icon + manifest, totals per view, phone layout pass
 - [x] **7. Compare** — side-by-side view of 2–4 items with their specs lined up; see §9
+- [x] **8. Claude's take + What's new** — a short trade-off summary on the compare page, and a "since you last looked" strip on the home page; see §10
 
 ## 7. Out of scope (later)
 WhatsApp forwarding, phone share-sheet (PWA share target), Amazon wishlist import,
@@ -171,3 +172,78 @@ extraction:
 | "Pick this one" | Marks it Shortlisted only; the others are left alone |
 | Items per comparison | Up to 4 (2 visible at a time on a phone) |
 | Existing items | No automatic backfill; new items get specs on add, older ones via **Refresh details** or the Save button |
+
+## 10. Claude's take + What's new (phase 8, built 2026-12-12)
+
+### Claude's take (compare page)
+A short card above the comparison: a few sentences on what actually separates the
+items, using your notes and hearts as well as the specs. For example:
+> The Petruna is the cheapest and smallest, but it seats two; Yogeeta's note says the
+> nook is 84" wide, which rules out the Andover (84" W) without a gap. The Elvie is the
+> middle ground: 75" wide, deepest seat (24"), but only 7 ratings so far. You've both
+> hearted the Elvie.
+
+- **What Claude sees:** each item's name, store, price, status, who hearted it, its
+  type and room, its details (size, extras, material, color, rating), and every note
+  with who wrote it.
+- **Rules for Claude:** stick to what's there and say when something's missing (no
+  invented specs or reviews); mention notes that bear on the choice (measurements,
+  doubts); point out where you two disagree; no sales talk, and it never changes a
+  status: picking stays with you.
+- **When it runs:** automatically, the first time a set of items is compared ("Claude
+  is thinking…" for a few seconds, while the rest of the page is already usable). The
+  result is saved, so reopening the same comparison shows it instantly. When something it was based on changes (a price,
+  details, a note, a heart, a status), the card says **"Out of date"** with an
+  **Update** button.
+- **Format:** the short paragraph (about 3–5 sentences) above the comparison, plus one
+  line under each column: "Best if you want the deepest seat".
+- **Model:** Claude Opus 5.5 (`claude-opus-5-5`), adaptive thinking at low effort,
+  structured JSON output (`{summary, per_item: [{id, best_if}]}`), with the server-side
+  fallback enabled in case a request is declined. About 1–2¢ per take, a few seconds;
+  fits easily in one Vercel request. Model name in config so it can be swapped.
+- **Changes (`server/takes.py`):** `compare_takes (key, fingerprint, take jsonb,
+  created_by, created_at)`: one saved take per set (key = sorted ids), fingerprint =
+  hash of everything Claude saw. `GET /api/compare/take?ids=…` returns the saved one and
+  whether it's out of date, without calling Claude; `POST /api/compare/take {ids}`
+  returns it if current, otherwise asks Claude and saves. The page re-checks after any
+  change the server confirms. Deleting an item deletes takes that included it.
+  Claude is told not to guess pronouns from names.
+
+### What's new (home page)
+A strip at the top, only when the other person has done something since you last
+looked:
+> **Yogeeta** added 3 items, hearted the rug and left a note on the sofa. · Show · Got it
+
+- **What counts:** items the other person added, hearts, notes, and status changes
+  (Shortlisted, Bought, Not this one). Your own actions never show. Things that were
+  undone don't show either (a heart removed, an item deleted).
+- **Wording:** written by the app, not by Claude, so it's instant and free. One item is
+  named by its type ("the rug"); several become a count ("3 items"). Up to three
+  phrases, then "and more".
+- **Show** expands a list: each event with the item's thumbnail, who, what and when;
+  tapping one opens the item.
+- **"Since you last looked"** is stored per person in the database, so it's the same
+  on the phone and the laptop. It resets only when you tap **Got it**. The very first
+  visit starts from "now", so there's no flood of old activity.
+- **New dots:** a small dot on any card with something new from the other person (added,
+  hearted, a note, a status change) since you last opened that item. Opening the item
+  clears its dot; **Got it** clears the strip but not the dots.
+- **Changes:** two columns on items, `status_changed_by` and `status_changed_at`, set
+  when the status changes; `person_seen (person, seen_at, first_seen_at)`;
+  `item_seen (person, item_id, seen_at)` for the dots, set by
+  `POST /api/items/{id}/seen` when an item is opened (`server/activity.py`).
+  `GET /api/activity` returns the other person's events since your `seen_at` (built from
+  `items.created_at`, `votes.created_at`, `comments.created_at` and the new status
+  columns, so no separate event log) plus `new_item_ids` for the dots;
+  `POST /api/activity/seen {as_of}` is Got it. Refreshed when the app regains focus and
+  every 5 minutes. When a type would be ambiguous ("the couch" with two couches), the
+  sentence uses a short item name instead.
+
+### Decisions (2026-12-12)
+| Question | Decision |
+|---|---|
+| Claude's take: when | Automatic the first time a set is compared; saved; "Out of date · Update" after changes |
+| Model | Claude Opus 5.5 |
+| Format | Short paragraph + one "Best if…" line per item |
+| What's new: clearing | Only when you tap **Got it** |
+| New dots | Yes, on cards with something new, until you open the item |

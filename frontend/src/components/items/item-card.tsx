@@ -12,6 +12,7 @@ export function ItemCard({
   people,
   label,
   selected,
+  isNew,
   onOpen,
 }: {
   item: Item;
@@ -21,6 +22,8 @@ export function ItemCard({
   label?: string | null;
   /** Set while choosing items to compare: the card toggles instead of opening. */
   selected?: boolean;
+  /** Something new from the other person since you last opened it. */
+  isNew?: boolean;
   onOpen: (item: Item) => void;
 }) {
   const selecting = selected !== undefined;
@@ -72,6 +75,14 @@ export function ItemCard({
             </span>
           )}
         </div>
+        {isNew && !selecting && (
+          <span
+            className="absolute top-2.5 right-2.5 size-3 rounded-full bg-primary ring-2 ring-white"
+            title="Something new"
+          >
+            <span className="sr-only">New</span>
+          </span>
+        )}
         {selecting && (
           <span
             className={cn(

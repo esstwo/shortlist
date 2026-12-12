@@ -70,6 +70,15 @@ The **Categories** page (tag icon in the header) is for tidying up:
   or if something's missing, use **Refresh details** in the item window (or the Save
   button on the store page), or edit them by hand under **Details**.
 
+### Claude's take and What's new
+- The first time a set of items is compared, **Claude's take** appears above the
+  comparison: a few sentences on the real trade-offs, using details, hearts and your
+  notes, plus a "Best if…" line per item. It's saved; when a price, note, heart or status
+  changes it says **Out of date**, and **Update** asks again.
+- At the top of the list, **What's new** sums up what the other person did since you last
+  looked (added, hearted, notes, status changes). **Show** lists each one; **Got it**
+  clears it. Cards with something new get a dot until you open them.
+
 ### On a phone
 Open the site and add it to your home screen (iPhone: Share → Add to Home Screen;
 Android: ⋮ → Add to Home screen). It opens full-screen like an app. On iPhone the

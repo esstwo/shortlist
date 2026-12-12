@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     # Claude, for sorting items into category / subcategory / room.
     anthropic_api_key: str = ""
     categorize_model: str = "claude-haiku-5-5"
+    # Claude's take on a comparison: judgment over specs and notes, so the bigger model.
+    take_model: str = "claude-opus-5-5"
 
     # Optional: ScraperAPI key, used only when a store blocks our direct fetch.
     scraper_api_key: str = ""
